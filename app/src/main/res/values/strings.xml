@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name" translatable="false">HM901R Remote</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_previous">Previous track</string>
+    <string name="media_next">Next track</string>
+    <string name="media_track">Track %1$d</string>
+    <string name="connecting">Connecting to HM901R…</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="share_log">Share log</string>
+    <string name="log_saved">Log saved</string>
+    <string name="log_error">Could not export the log</string>
+    <string name="art_browser_missing">No app can open the image search.</string>
+    <string name="art_received">Cover saved for %1$s</string>
+    <string name="art_pending">Open album artwork and tap Shared image to use this cover.</string>
+    <string name="art_failed">Share one image up to 12 MB or a link to a cover.</string>
+    <string name="art_link_failed">Could not load a cover from this link. Try sharing the image itself (up to 12 MB).</string>
+    <string name="art_disabled">Turn on Download artwork in Settings → Album artwork to use links.</string>
+    <string name="art_wifi">Connect to Wi-Fi or turn off Wi-Fi only in Settings → Album artwork.</string>
+    <string name="art_offline">Connect to the internet to download a cover.</string>
+    <string name="channel">Player connection</string>
+    <string name="connected">Player connected</string>
+    <string name="permission">Allow Nearby devices in app settings</string>
+    <string name="start_error">Could not start Bluetooth. Open the remote and retry.</string>
+    <string name="foreground_error">Could not start the background connection</string>
+    <string name="bt_unavailable">Bluetooth unavailable</string>
+    <string name="bt_enable">Turn on Bluetooth</string>
+    <string name="bt_pair">First pair the HM901R in Bluetooth settings</string>
+    <string name="bt_multiple">Multiple HM901R players found. Keep only one paired.</string>
+    <string name="update_webview">Update Android System WebView to version 114 or later and reopen HM901R Remote.</string>
+</resources>

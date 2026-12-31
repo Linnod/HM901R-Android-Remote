@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application' version '9.1.1'
+}
+
+def signingProperties = rootProject.file('local/signing/keystore.properties')
+def releaseKey = new Properties()
+if (signingProperties.isFile()) {
+    signingProperties.withInputStream { releaseKey.load(it) }
+}
+
+android {
+    namespace = 'io.lite.remote'
+    compileSdk = 37
+    buildFeatures { buildConfig = true }
+    testOptions.unitTests {
+        includeAndroidResources = true
+        all { systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2' }
+    }
+    defaultConfig {
+        applicationId = 'io.lite.remote'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 34
+        versionName = '1.0.26'
+    }
+    signingConfigs {
+        release {
+            storeFile = rootProject.file('local/signing/release.p12')
+            storePassword = releaseKey.getProperty('password')
+            keyAlias = 'hm901r'
+            keyPassword = storePassword
+        }
+    }
+    buildTypes {
+        debug {
+            debuggable = true
+            versionNameSuffix = '-debug'
+        }
+        release {
+            // Existing installations use the base ID and the development key.
+            applicationIdSuffix = '.release'
+            debuggable = false
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingProperties.isFile()) signingConfig = signingConfigs.release
+        }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        variant.hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE].enable = true
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity:1.11.0'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.exifinterface:exifinterface:1.4.2'
+    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+    implementation 'org.jsoup:jsoup:1.24.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+}

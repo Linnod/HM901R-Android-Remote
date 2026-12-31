@@ -1,0 +1,72 @@
+/* Both modes keep the sort trigger in place and use the same height. */
+#catalogTools #catalogViews{padding:6px 7px 0;gap:2px}
+#catalogTools #catalogFilter{
+ min-height:48px;gap:0;padding:1px 6px 2px 12px;box-shadow:0 1px var(--line)
+}
+#catalogFilter #catalogHeading{
+ flex:1;min-width:0;padding:0;gap:8px
+}
+#catalogHeading #catalogCount{margin:0;font-size:.75rem}
+#catalogHeading #catalogTitle{letter-spacing:-.18px}
+#catalogUp:disabled+#catalogPath{flex:0 1 auto}
+#catalogHeading #catalogParents button{min-width:36px;font-size:.875rem;font-weight:500}
+#catalogFilter :is(#catalogUp,#catalogSort,#catalogSearchClose,#catalogSearchClear){
+ flex:none;width:43px;height:44px;padding:0;border-radius:12px
+}
+#catalogFilter #catalogUp{width:32px;margin-left:-7px}
+#catalogFilter #catalogSort.descending svg{transform:scaleY(-1)}
+#listHeader{padding:0 6px;min-height:48px}
+#listActions{flex:1;padding:6px 10px}
+#listHeader .searchBar button{padding:0;width:43px;height:44px;color:var(--accent)}
+#catalogTools #catalogViews,#catalogFilter,#listHeader,#queueStatus{touch-action:pinch-zoom}
+#catalogPath{touch-action:pan-x pinch-zoom}
+.searchSlot{--reveal:0;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;flex:1;min-width:0;min-height:44px;overflow:clip}
+.searchSlot>*{grid-area:1/1;min-width:0}
+.searchSlot>:first-child{opacity:calc(1 - var(--reveal));transform:translateY(calc(95% * var(--reveal)))}
+.searchSlot>.searchBar{opacity:var(--reveal);transform:translateY(calc(110% * (var(--reveal) - 1)))}
+.searchSlot:not(.pulling)>[inert]{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .searchSlot:not(.pulling)>*{transition:transform .23s cubic-bezier(.2,.72,.24,1),opacity .18s,visibility 0s}
+ .searchSlot:not(.pulling)>[inert]{transition-delay:0s,0s,.23s}
+}
+.searchBar{
+ display:flex;align-items:center;flex:1;min-width:0;height:39px;margin-right:2px;
+ border:1px solid color-mix(in srgb,var(--accent) 45%,#15221e);border-radius:11px;background:#101615
+}
+:is(#catalogSearchBar,#queueSearchBar) button{width:37px}
+.searchBar :is(#catalogSearchClear,#queueSearchClear){color:var(--muted)}
+.searchBar :is(#catalogSearch,#queueSearch){
+ font:400 1rem/1.2 var(--font);padding:0 4px;caret-color:var(--accent);background:transparent;
+ min-height:0;height:32px;width:100%;border:0;outline:none
+}
+.searchBar:focus-within{border-color:var(--accent)}
+.searchBar input::placeholder{font-size:.875rem;color:#8da19a}
+.searchBar input::-webkit-search-cancel-button{display:none}
+
+/* Slide only the rows. The path, search and sort controls stay stationary. */
+#catalogPanel{position:relative;overflow:clip}
+#catalogRows{position:relative}
+#catalogRows.windowed{overflow-anchor:none}
+#catalogRows.windowed::before,#catalogRows.windowed::after{content:"";display:block}
+#catalogRows.windowed::before{height:var(--above)}
+#catalogRows.windowed::after{height:var(--below)}
+#catalogRows:has(+.tabPage){opacity:0}
+.tabPage{position:absolute;inset:auto 0 0;overflow:hidden;pointer-events:none}
+.tabPage .row{border-bottom:1px solid #ffffff08}
+@media(prefers-reduced-motion:no-preference){
+ #catalogViews{position:relative;isolation:isolate}
+ #catalogViews:has([data-view=artists][aria-pressed=true]){--tab:1}
+ #catalogViews:has([data-view=albums][aria-pressed=true]){--tab:2}
+ #catalogViews:has([data-view=tracks][aria-pressed=true]){--tab:3}
+ #catalogViews::before{
+  content:"";position:absolute;z-index:-1;inset:6px auto 0 7px;width:calc((100% - 20px)/4);
+  background:var(--active,#233a32);border-radius:10px;
+  transform:translateX(calc((100% + 2px)*(var(--tab,0) + var(--pull,0))));
+  transition:transform 220ms cubic-bezier(.2,.72,.24,1)
+ }
+ #catalogViews.pulling::before{transition:none}
+ #catalogTools #catalogViews button[aria-pressed=true]{background:transparent}
+}
+@media(hover:none){
+ #catalogViews button:hover:not(:active){background:transparent}
+}

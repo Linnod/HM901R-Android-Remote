@@ -1,0 +1,51 @@
+#audioSummary{font-size:.8125rem;font-weight:500;color:var(--muted)}
+#gainNotice{position:fixed;z-index:4;inset:auto 0 24px;margin:auto;width:max-content;max-width:90%;padding:8px 14px;border-radius:16px;background:#101817;color:var(--accent);box-shadow:0 3px 12px #0005;font-size:.875rem;pointer-events:none}
+
+/* Transient rocker control. Rotate the native range for WebView 114. */
+#volumePopup{
+ --travel:clamp(72px,100dvh - 136px,174px);
+ position:fixed;inset:0 10px 0 auto;margin:auto 0;height:fit-content;
+ width:62px;padding:14px 0 4px;border:1px solid #495a56;border-radius:31px;
+ color:#f0f5f4;background:#192322;box-shadow:0 7px 26px #0008;overflow:hidden
+}
+#volumePopup:popover-open{display:flex;flex-direction:column;align-items:center}
+#volumePopup:has(#sideAudio[hidden]){padding-bottom:9px}
+#sideLevel{width:auto;font-size:1.0625rem;font-weight:600;line-height:22px;color:var(--accent);margin-bottom:10px}
+#sideTrack{position:relative;width:42px;height:var(--travel)}
+#sideSlider{
+ position:absolute;top:50%;left:50%;margin:0;padding:0;appearance:none;
+ width:var(--travel);height:42px;transform:translate(-50%,-50%) rotate(-90deg);
+ background:linear-gradient(to right,var(--accent) 0 var(--level),#404f4c var(--level) 100%);
+ border-radius:21px;touch-action:none
+}
+#sideSlider::-webkit-slider-thumb{appearance:none;width:2px;height:42px;background:transparent}
+#sideTrack svg{position:absolute;left:10px;bottom:11px;width:22px;height:22px;pointer-events:none;color:#0f1917}
+#sideTrack.quiet svg{color:#f0f5f4}
+#sideAudio{color:inherit;width:46px;height:46px;border-radius:50%}
+
+#audioSettings[aria-busy=true] button[aria-pressed=true]{opacity:1}
+#audioSettings .audioRow{display:flex;align-items:center;justify-content:space-between;min-height:25px;
+ background:var(--pane);border-radius:18px 18px 0 0;padding:14px 16px 0}
+.audioRow strong{font-size:.9375rem;font-weight:550}
+.audioRow span{color:var(--muted);font-size:.8125rem}
+#level{display:inline-block;color:var(--accent);font-size:1.0625rem;font-weight:650}
+#audioSettings #volume{gap:4px;color:#d7e4e0;background:var(--pane);border-radius:0 0 18px 18px;padding:0 14px 5px}
+#volume button{width:44px;height:44px;padding:0;flex:none}
+#volumeUp{margin-right:-9px}
+#volumeDown{margin-left:-9px}
+#slider{width:0}
+#phoneSyncOption{margin-top:12px}
+#phoneSyncOption p{margin:8px 14px 0}
+#audioSettings #gain{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:5px;border-radius:18px;background:var(--pane)}
+#audioSettings #gain button{height:45px;padding:0;border-radius:14px;color:var(--muted);font-size:.875rem;font-weight:600}
+#audioSettings #gain button[aria-pressed=true]{color:var(--accent);background:var(--soft)}
+#outputOptions{background:var(--pane);border-radius:18px;overflow:clip}
+#audioSettings #outputOptions button{width:100%;min-height:52px;padding:6px 16px;gap:10px;font-size:.875rem;border-radius:0}
+#audioSettings #outputOptions button[aria-pressed=true]{background:var(--soft)}
+#outputOptions button span{display:flex;align-items:center;flex:1;gap:8px;text-align:left}
+#outputOptions small{margin:0 0 0 auto;font-size:0;gap:0}
+#audioError{margin-top:7px;color:#ffaaa5;font-size:.75rem;line-height:1.35;text-align:center;text-wrap:balance}
+@media(prefers-reduced-motion:no-preference){
+ #volumePopup:popover-open{animation:volumeIn .14s ease-out}
+ @keyframes volumeIn{from{transform:translateX(12px);opacity:.4}}
+}

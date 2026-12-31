@@ -1,0 +1,30 @@
+<resources>
+    <string name="media_play">Воспроизвести</string>
+    <string name="media_pause">Пауза</string>
+    <string name="media_previous">Предыдущий трек</string>
+    <string name="media_next">Следующий трек</string>
+    <string name="media_track">Трек %1$d</string>
+    <string name="connecting">Подключение к HM901R…</string>
+    <string name="disconnect">Отключиться</string>
+    <string name="share_log">Отправить журнал</string>
+    <string name="log_saved">Журнал сохранён</string>
+    <string name="log_error">Не удалось выгрузить журнал</string>
+    <string name="art_browser_missing">Нет приложения для поиска картинок.</string>
+    <string name="art_received">Обложка сохранена для «%1$s»</string>
+    <string name="art_pending">Откройте галерею обложек альбома и выберите Shared image.</string>
+    <string name="art_failed">Отправьте одну картинку до 12 МБ или ссылку на обложку.</string>
+    <string name="art_link_failed">Не удалось загрузить обложку по ссылке. Попробуйте отправить саму картинку до 12 МБ.</string>
+    <string name="art_disabled">Для загрузки по ссылке включите Download artwork в Settings → Album artwork.</string>
+    <string name="art_wifi">Подключитесь к Wi-Fi или отключите Wi-Fi only в Settings → Album artwork.</string>
+    <string name="art_offline">Подключитесь к интернету для загрузки обложки.</string>
+    <string name="channel">Связь с плеером</string>
+    <string name="connected">Плеер подключён</string>
+    <string name="permission">Разрешите доступ к устройствам поблизости в настройках приложения</string>
+    <string name="start_error">Не удалось запустить сервис Bluetooth. Откройте пульт и повторите.</string>
+    <string name="foreground_error">Не удалось включить фоновое соединение Bluetooth</string>
+    <string name="bt_unavailable">Bluetooth недоступен</string>
+    <string name="bt_enable">Включите Bluetooth</string>
+    <string name="bt_pair">Сначала выполните сопряжение с HM901R в настройках Bluetooth</string>
+    <string name="bt_multiple">Найдено несколько HM901R. Оставьте одно сопряжение.</string>
+    <string name="update_webview">Обновите Android System WebView до версии 114 или новее и снова откройте HM901R Remote.</string>
+</resources>
