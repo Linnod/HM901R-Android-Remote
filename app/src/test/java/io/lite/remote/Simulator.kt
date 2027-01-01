@@ -323,7 +323,7 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
                     u8(setting("VOLUME"), setting("GAIN"), setting("OUTPUT"), 0, setting("SHUFFLE"),
                         setting("REPEAT"), 76, 0, setting("CHARGING"), 1)
                     u32(libraryVersion)
-                    u8(stage)
+                    u8(stage, 0)
                 }
                 "GET_TRACK_INFO" -> {
                     val count = args.int

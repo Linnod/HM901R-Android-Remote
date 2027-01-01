@@ -167,7 +167,7 @@ class ApiTest {
             "TRACK_CHANGED" to "80 0c000000 03000000", "PLAYBACK_CHANGED" to "81 02 e8030000",
             "SHUFFLE_CHANGED" to "82 01", "REPEAT_CHANGED" to "83 02", "VOLUME_CHANGED" to "84 21",
             "GAIN_CHANGED" to "85 00", "OUTPUT_CHANGED" to "86 03", "BATTERY_CHANGED" to "87 ff 00",
-            "CHARGING_ENABLED_CHANGED" to "88 01", "HOLD_CHANGED" to "89 00", "CARD_CHANGED" to "8a 01 78563412",
+            "CHARGING_ENABLED_CHANGED" to "88 01", "HOLD_CHANGED" to "89 00", "CARD_CHANGED" to "8a 01 78563412 00",
             "LIBRARY_PROGRESS" to "8b 02 03000000 4e000000 07000000", "LIBRARY_CHANGED" to "8c ffffffff",
             "PLAYBACK_ERROR" to "8d 0c000000 00000000", "QUEUE_CHANGED" to "8e 01000100 00000100"
         )
@@ -178,9 +178,10 @@ class ApiTest {
             assertThrows(ProtocolError::class.java) { Api.event(bytes.copyOf(bytes.size - 1)) }
         }
         assertEquals(0xffffffffL, Api.event(hex("8c ffffffff")).second.getLong("library_version"))
+        assertEquals(5, Api.event(hex("8a 02 00000000 05")).second.getInt("card_error"))
         for (raw in listOf("", "01", "8f", "80 00000000 01000000", "81 03 00000000", "82 02",
             "83 03", "84 41", "85 ff", "86 04", "87 65 00", "87 64 02", "88 02", "89 ff",
-            "8a 02 01000000", "8b 02 00000000 01000000 02000000", "8b 07 00000000 00000000 00000000", "8c 00000000",
+            "8a 02 01000000 00", "8a 01 00000000 05", "8b 02 00000000 01000000 02000000", "8b 07 00000000 00000000 00000000", "8c 00000000",
             "8d 00000000 03000000", "8e 00000000 01000000", "8e 03000000 03000000")) {
             assertThrows(raw, ProtocolError::class.java) { Api.event(hex(raw)) }
         }
@@ -189,10 +190,11 @@ class ApiTest {
     @Test fun snapshotsAndBinaryData() {
         val device = reply("GET_DEVICE_INFO", "01 00 78563412 04030201 0100 efcdab89")
         assertEquals(0x89abcdefL, device.getLong("firmware_crc"))
-        val state = reply("GET_STATE", "02 00 02 0c000000 e8030000 40 01 03 01 00 02 ff 00 01 01 78563412 05")
+        val state = reply("GET_STATE", "02 00 02 0c000000 e8030000 40 01 03 01 00 02 ff 00 01 01 78563412 05 00")
         assertEquals(64, state.getInt("volume"))
         assertEquals(false, state.get("shuffle"))
         assertEquals(0x12345678L, state.getLong("library_version"))
+        assertEquals(0, state.getInt("card_error"))
         val queue = reply("GET_QUEUE", "06 00 10000000 0f000000 03000000 0c000000 0c000000 03000000")
         assertEquals("[12,12,3]", queue.getJSONArray("tracks").toString())
         assertEquals(0xfffffffeL, reply("GET_QUEUE", "06 00 ffffffff feffffff 00000000").getLong("cursor"))

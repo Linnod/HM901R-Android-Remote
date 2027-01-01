@@ -23,7 +23,7 @@ class SessionTest {
         override var trace: ConnectionTrace? = null
         override lateinit var event: (ByteArray) -> Unit
         override var orderUncertain = false
-        var state = bytes("0200 00 00000000 00000000 0f0001 000000 4c0001 01 01000000 00")
+        var state = bytes("0200 00 00000000 00000000 0f0001 000000 4c0001 01 01000000 00 00")
         var device = bytes("0100 78563412 05000000 0100 3ba0f7ff")
         val requests = mutableListOf<ByteArray>()
         val commands get() = requests.map { it[0].toInt() }
@@ -281,11 +281,11 @@ class SessionTest {
         assertEquals("error", failed.getString("phase"))
         assertFalse(failed.getBoolean("busy"))
         session.close()
-        peer.state[peer.state.lastIndex] = 6
+        peer.state[peer.state.lastIndex - 1] = 6
         val restored = connect().getJSONObject("catalog")
         assertEquals("error", restored.getString("phase"))
         assertFalse(restored.getBoolean("rebuilding"))
-        peer.state[peer.state.lastIndex] = 7
+        peer.state[peer.state.lastIndex - 1] = 7
         assertThrows(ProtocolError::class.java) { Api.response("GET_STATE", peer.state) }
     }
 
@@ -402,13 +402,13 @@ class SessionTest {
     }
 
     @Test fun aFreshSnapshotCanRebaseTheClockAfterReconnect() {
-        peer.state = bytes("0200 02 0c000000 e8030000 0f0001 000000 4c0001 01 01000000 00")
+        peer.state = bytes("0200 02 0c000000 e8030000 0f0001 000000 4c0001 01 01000000 00 00")
         connect()
         now += 3_000_000_000L
         peer.pending = { peer.event(bytes("8410")) }
         assertEquals(1000, session.poll()!!.getJSONObject("state").getInt("position"))
         session.disconnect()
-        peer.state = bytes("0200 01 0c000000 d0070000 0f0001 000000 4c0001 01 01000000 00")
+        peer.state = bytes("0200 01 0c000000 d0070000 0f0001 000000 4c0001 01 01000000 00 00")
         assertEquals(2000, connect().getJSONObject("state").getInt("position"))
         now += 1_000_000_000L
         peer.pending = { peer.event(bytes("8411")) }
@@ -445,7 +445,7 @@ class SessionTest {
         assertTrue(send("volume", "volume" to 60, "gain" to 0, "output" to 1).has("error"))
         peer.pending = { peer.event(bytes("8501")) }
         assertTrue(session.adjustVolume(1)!!.has("error"))
-        peer.pending = { peer.event(bytes("8a01") + words(1)) }
+        peer.pending = { peer.event(bytes("8a01") + words(1) + bytes("00")) }
         assertTrue(send("next").has("error"))
         assertTrue(peer.commands.isEmpty())
         peer.respond = { if (it == 15) bytes("0f0010") else null }
@@ -539,7 +539,7 @@ class SessionTest {
         assertEquals(listOf(2, 17, 2), peer.commands)
         peer.requests.clear()
         peer.respond = { code ->
-            if (code == 17) peer.pending = { peer.event(bytes("8a01") + words(1)) }
+            if (code == 17) peer.pending = { peer.event(bytes("8a01") + words(1) + bytes("00")) }
             acceptAudio(code)
         }
         assertTrue(audio(1, 1, baseOutput = 2).has("error"))

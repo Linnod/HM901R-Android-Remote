@@ -53,7 +53,7 @@ class UpdaterTest {
             val actual = int(installedCrc)
             return reply + when (command) {
                 1 -> int(123) + version + bytes("0100") + actual
-                2 -> ByteArray(24).apply {
+                2 -> ByteArray(25).apply {
                     this[0] = state.toByte()
                     this[23] = if (rebuilding) 1 else 0
                 }

@@ -111,7 +111,12 @@ internal class CatalogSync(cacheDir: File) {
             val resume = store.pending(next)
             if (next != null && next.version != 0L) snapshot = store.load(next)
             when {
-                next == null -> set("unavailable", "message" to if (card == 2) "Card unreadable." else "No card mounted.")
+                next == null -> {
+                    val message = if (card == 2) {
+                        Api.CardError.fromCode(state.optInt("card_error", 0))?.message ?: "Card unreadable."
+                    } else "No card mounted."
+                    set("unavailable", "message" to message)
+                }
                 next.version == 0L -> set("missing")
                 resume || rebuilt -> set("open")
                 snapshot != null -> set("ready")

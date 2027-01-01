@@ -41,6 +41,18 @@ internal object Api {
     val rebuildStages = 1 until REBUILD_ERROR
     private const val UINT_MAX = 0xffffffffL
 
+    enum class CardError(val code: Int, val message: String) {
+        UNSUPPORTED_FS(2, "Unsupported filesystem."),
+        UNSUPPORTED_EXFAT_CLUSTER(3, "Unsupported exFAT cluster size (32 MiB)."),
+        UNSUPPORTED_SECTOR_SIZE(4, "Unsupported sector size."),
+        NTFS_NOT_SUPPORTED(5, "NTFS is not supported."),
+        IO_ERROR(6, "Card read/init error.");
+
+        companion object {
+            fun fromCode(code: Int): CardError? = entries.firstOrNull { it.code == code }
+        }
+    }
+
     fun commandName(code: Int): String? = commands.entries.firstOrNull { it.value == code }?.key
 
     // B/H/I/Q = unsigned 8/16/32/64 bits, h = signed 16 bits, ? = checked boolean byte.
@@ -82,8 +94,8 @@ internal object Api {
         "GET_DEVICE_INFO" to Layout("IIHI", "device_id firmware_version api_version firmware_crc"),
         "GET_BATTERY_HISTORY_INFO" to Layout("IIIIUUIII",
             "phase error installation_id failed_sweeps curve health pending commits max_write_us"),
-        "GET_STATE" to Layout("BIIBBB??BB??BIB", "playback track_id position_ms volume gain output hold shuffle " +
-            "repeat battery charging charging_enabled card library_version library_stage"),
+        "GET_STATE" to Layout("BIIBBB??BB??BIBB", "playback track_id position_ms volume gain output hold shuffle " +
+            "repeat battery charging charging_enabled card library_version library_stage card_error"),
         "GET_BATTERY" to Layout("HHHHhhHHHHHhHHHHHHHHHhHHH", "rep_soc vf_soc voltage avg_voltage current avg_current " +
             "remaining_capacity full_capacity design_capacity nominal_capacity cycles temperature " +
             "time_to_empty time_to_full fstat status qh full_soc_threshold charge_term_current " +
@@ -109,7 +121,7 @@ internal object Api {
         "BATTERY_CHANGED" to Layout("B?", "battery charging"),
         "CHARGING_ENABLED_CHANGED" to settings.getValue("CHARGING"),
         "HOLD_CHANGED" to Layout("?", "enabled"),
-        "CARD_CHANGED" to Layout("BI", "card library_version"),
+        "CARD_CHANGED" to Layout("BIB", "card library_version card_error"),
         "LIBRARY_PROGRESS" to Layout("BIII", "stage folder_count track_count processed"),
         "LIBRARY_CHANGED" to Layout("I", "library_version"),
         "PLAYBACK_ERROR" to Layout("II", "track_id queue_index"),
@@ -240,7 +252,10 @@ internal object Api {
             "GET_CARD_INFO" -> valid(n("filesystem") in 1..2 && n("free_space") <= n("capacity"), "card information")
             "GET_LIBRARY_INFO" -> valid(n("library_version") != 0L && n("size") != 0L, "library metadata")
             "LIBRARY_CHANGED" -> valid(n("library_version") != 0L, "library version")
-            "GET_STATE", "CARD_CHANGED" -> valid(n("card") == 1L || n("library_version") == 0L, "unmounted card library")
+            "GET_STATE", "CARD_CHANGED" -> {
+                valid(n("card") == 1L || n("library_version") == 0L, "unmounted card library")
+                valid(n("card") == 2L || n("card_error") == 0L, "card error")
+            }
             "GET_SYSTEM_STATS" -> {
                 valid(n("bb_load") <= 100 || n("bb_load") == 255L, "BB load")
                 valid(n("stack_used") <= n("stack_peak"), "stack statistics")
