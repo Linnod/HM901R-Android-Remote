@@ -60,7 +60,7 @@ export function settingsMotion(dialog, back, layers = () => [dialog]) {
 
   dialog.addEventListener("pointerdown", event => {
     if (leaving || back.disabled || !event.isPrimary || event.button ||
-        event.target.closest("input:not([type=radio],[type=checkbox]),select") ||
+        event.target.closest("input:not([type=radio],[type=checkbox]),select,#historyPlots canvas") ||
         (event.target.matches(".lineSample") && event.target.scrollWidth > event.target.clientWidth) ||
         dialog.querySelector(":popover-open")) return;
     if (moving) reset();

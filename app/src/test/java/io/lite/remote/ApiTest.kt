@@ -18,6 +18,25 @@ class ApiTest {
         return Api.response(name, bytes)
     }
 
+    @Test fun journalCountersAreUnsignedAndNeverBecomeJsonNumbers() {
+        val name = "GET_BATTERY_HISTORY_INFO"
+        val info = reply(name, "3700 04000000 00000000 ffffffff 00000000 " +
+            "ffffffffffffffff 0100000000000080 01000000 02000000 03000000")
+        val result = JSONObject(info.toString())
+        assertEquals("18446744073709551615", result.get("curve"))
+        assertEquals("9223372036854775809", result.get("health"))
+        assertEquals(1, result.getInt("pending"))
+        assertEquals(2, result.getInt("commits"))
+        assertEquals(3, result.getInt("max_write_us"))
+        assertEquals(9, result.length())
+        assertThrows(ProtocolError::class.java) {
+            Api.response(name, byteArrayOf(0x37, 0) + ByteArray(52))
+        }
+        assertThrows(ProtocolError::class.java) { Api.request("GET_BATTERY_HISTORY", 1, 0uL) }
+        assertThrows(ProtocolError::class.java) { Api.request("GET_BATTERY_HISTORY", 2, 1uL) }
+        assertThrows(ProtocolError::class.java) { Api.request("GET_BATTERY_HISTORY", 0, 1.0) }
+    }
+
     @Test fun allCommandsAndErrorStatuses() {
         fun check(name: String, raw: String, vararg args: Any) {
             val request = hex(raw)
@@ -91,6 +110,13 @@ class ApiTest {
         check("POWER_OFF", "2d")
         check("GET_LED_SETTINGS", "2e")
         check("GET_DAC_MODE", "35")
+        check("GET_TIME", "39")
+        check("SET_TIME", "3a 00562183", 2200000000L)
+        assertEquals(2199999999L, reply("GET_TIME", "3900 00562183 ff552183 01").getLong("boot_utc"))
+        assertThrows(ProtocolError::class.java) { reply("GET_TIME", "3900 00562183 ff552183 00") }
+        assertThrows(ProtocolError::class.java) { Api.request("SET_TIME", 4102444800L) }
+        check("GET_BATTERY_HISTORY_INFO", "37")
+        check("GET_BATTERY_HISTORY", "38 01 1032547698badcfe", 1, 0xfedcba9876543210uL)
         for (mode in 0..2) {
             check("SET_DAC_MODE", "360$mode", mode)
             assertEquals(mode, reply("GET_DAC_MODE", "35000$mode").getInt("mode"))

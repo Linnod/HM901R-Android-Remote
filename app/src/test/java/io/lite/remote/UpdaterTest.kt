@@ -60,6 +60,7 @@ class UpdaterTest {
                 18 -> ByteArray(50)
                 20 -> int(0)
                 0x35 -> byteArrayOf(0)
+                0x3a -> raw.copyOfRange(1, 5)
                 40 -> version + actual + int(if (trial) 0x54524941 else 0x474f4f44) +
                     byteArrayOf(1) + int(345) + byteArrayOf(if (staged) 2 else 0)
                 41, 42 -> {

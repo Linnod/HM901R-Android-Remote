@@ -1,4 +1,5 @@
 import { $ } from "./ui.js";
+import { setupBatteryHistory } from "./battery-history.js";
 
 // Charging permission and live charging activity are separate player states.
 export function setupCharging(session, api) {
@@ -35,7 +36,8 @@ export function setupCharging(session, api) {
 }
 
 export function createBattery(session, api, pages) {
-  const sources = {rep: "RepSOC", vf: "VFSOC"};
+  setupBatteryHistory(session, api, pages);
+  const sources = {rep: "Standard", vf: "Voltage-based"};
   const source = localStorage.getItem("hm901rBattery") === "vf" ? "vf" : "rep";
   const syncCharging = setupCharging(session, api);
   const advanced = $("advancedStats");

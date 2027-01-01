@@ -518,23 +518,58 @@
           <span>Advanced Stats</span>
           <svg aria-hidden="true"><use href="#right"/></svg>
         </button>
+        <button type="button" aria-controls="batteryHistory" data-subpage>
+          <span>Battery history</span>
+          <svg aria-hidden="true"><use href="#right"/></svg>
+        </button>
       </div>
       <p id="chargingError" role="status"></p>
+    </section>
+    <section id="batteryHistory" hidden>
+      <div id="historyPull" class="loading" aria-hidden="true"><span id="historyHint"></span></div>
+      <div class="historyTabs settingGroup">
+        <button id="historyCurve" aria-pressed="true">Discharge</button>
+        <button id="historyHealth" aria-pressed="false">Health</button>
+      </div>
+      <div id="historyStatus" role="status"></div>
+      <div id="historyView" hidden>
+        <div id="historySeries" class="settingGroup" hidden>
+          <label>Series<select id="historyGroup"></select></label>
+        </div>
+        <p id="historyNote"></p>
+        <div id="historyPlots"></div>
+        <div class="historyBar">
+          <button id="historyPrev" aria-label="Previous reading">‹</button>
+          <input id="historyPoint" type="range" min="0" step="1" aria-label="Reading">
+          <button id="historyNext" aria-label="Next reading">›</button>
+        </div>
+        <div id="historySample"><strong id="historyTime"></strong><span id="historyIndex"></span></div>
+        <dl id="historyReadings" class="stats"></dl>
+        <div id="historyComparison" hidden>
+          <p>The battery monitor estimates capacity. A full charge alone cannot measure it.</p>
+          <div class="settingGroup">
+            <label id="historyInclude">Compare this reading<input type="checkbox" id="historyComparable"></label>
+            <label>First reading after battery replacement<input type="checkbox" id="historyReplacement"></label>
+          </div>
+          <p id="historyTrend"></p>
+        </div>
+      </div>
+      <button id="historyMore" hidden>Load older readings</button>
     </section>
     <section id="advancedStats" hidden>
       <p id="statsStatus" role="status"></p>
       <div id="gaugeReadings" hidden>
         <h3>Charge level</h3>
         <dl class="stats">
-          <dt title="RepSOC">Standard</dt><dd id="rep"></dd>
-          <dt title="VFSOC">Voltage-based</dt><dd id="vf"></dd>
+          <dt>Standard</dt><dd id="rep"></dd>
+          <dt>Voltage-based</dt><dd id="vf"></dd>
           <dt>Energy left (est.)</dt><dd id="energy"></dd>
         </dl>
         <h3>Capacity</h3>
         <dl class="stats">
-          <dt>Remaining / full</dt><dd id="capacity"></dd>
+          <dt>Remaining / usable</dt><dd id="capacity"></dd>
           <dt>Design capacity</dt><dd id="design"></dd>
-          <dt title="FullCapNom">Estimated cell capacity</dt><dd id="fullCapNom"></dd>
+          <dt>Estimated cell capacity</dt><dd id="fullCapNom"></dd>
           <dt>Estimate vs design</dt><dd id="capacityDelta"></dd>
         </dl>
         <p>Usable capacity can drop under load or in the cold.</p>
@@ -556,7 +591,7 @@
     <section id="indicatorSettings" hidden>
       <h3 id="levelLabel">Battery level calculation</h3>
       <div id="levelSource" class="segments" role="radiogroup" aria-labelledby="levelLabel">
-        <label title="Standard (recommended) · RepSOC">
+        <label title="Standard (recommended)">
           <input type="radio" name="levelSource" value="rep" aria-label="Standard (recommended)" checked>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 19a10 10 0 1 1 18 0Z M6 13h1.5M12 6v1.5M7.5 8.5l1 1M12 14l5-5"/>
@@ -564,7 +599,7 @@
           </svg>
           Standard
         </label>
-        <label title="Voltage-based · VFSOC">
+        <label title="Voltage-based">
           <input type="radio" name="levelSource" value="vf">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="9.5"/><path d="m8 8 4 9 4-9"/>

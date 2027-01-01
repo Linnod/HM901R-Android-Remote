@@ -19,6 +19,8 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
     private var previousReport = byteArrayOf()
     private var last = clockMs()
     private var now = 0L
+    private var bootUtc = 0L
+    private var clockSource = 0
     private var idleSince = 0L
     private var deadline = 0L
     private var upload = 0
@@ -39,6 +41,7 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
     private var order = listOf<Int>()
     private var cursor = 0
     private var playback = 0
+    private val historyCursor = LongArray(2)
     private var position = 0
     private val index get() = order.getOrNull(cursor) ?: 0
     private val track get() = queue.getOrNull(index) ?: 0
@@ -51,6 +54,10 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
         if (!poweredOff) return
         poweredOff = false
         last = clockMs()
+        if (bootUtc != 0L) {
+            bootUtc += now / 1000
+            clockSource = 1
+        }
         now = 0
         idleSince = 0
         deadline = 0
@@ -243,7 +250,7 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
         poll()
         val code = raw[0]
         val name = Api.commandName(code.toInt()) ?: return byteArrayOf(code, 1)
-        if (!name.startsWith("GET_")) idleSince = now
+        if (!name.startsWith("GET_") && name != "SET_TIME") idleSince = now
         return try {
             val args = ByteBuffer.wrap(raw, 1, raw.size - 1).order(ByteOrder.LITTLE_ENDIAN)
             val body = dispatch(name, args) ?: return byteArrayOf(code, 3)
@@ -254,6 +261,39 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
     }
 
     private fun dispatch(name: String, args: ByteBuffer): ByteArray? {
+        if (name == "GET_TIME") {
+            require(!args.hasRemaining())
+            val utc = if (bootUtc == 0L) 0L else bootUtc + now / 1000
+            return packet { u32(utc.toInt(), bootUtc.toInt()); u8(clockSource) }
+        }
+        if (name == "SET_TIME") {
+            require(args.remaining() == 4)
+            val utc = args.int.toLong() and 0xffffffffL
+            require(utc in Api.utcRange)
+            bootUtc = utc - now / 1000
+            clockSource = 2
+            return packet { u32(utc.toInt()) }
+        }
+        if (name == "GET_BATTERY_HISTORY_INFO") {
+            require(!args.hasRemaining())
+            historyCursor[0] = 4
+            historyCursor[1] = 6
+            return packet {
+                u32(4, 0, 1, 0)
+                u64(4); u64(6)
+                u32(0, 3, 1100)
+            }
+        }
+        if (name == "GET_BATTERY_HISTORY") {
+            require(args.remaining() == 9)
+            val ring = args.get().toInt()
+            val pos = args.long
+            require(ring in 0..1 && pos != 0L)
+            if (stage != 0 || upload == 1 || pos != historyCursor[ring]) return null
+            val previous = if (ring == 0 && pos == 4L) 2L else pos - 1
+            historyCursor[ring] = previous
+            return historySector(ring, pos, previous)
+        }
         val key = name.drop(4)
         if (key in settings) {
             if (name == "GET_DAC_MODE") require(!args.hasRemaining())

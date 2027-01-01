@@ -24,6 +24,54 @@ class SimulatorTest {
     }
 
     private fun connect() = act("connect", "mode" to "bluetooth").getJSONObject("catalog")
+    @Test fun automaticClockSyncAndElapsedSeconds() {
+        fun read() = Api.response("GET_TIME", simulator.exchange(Api.request("GET_TIME")))
+        assertEquals(0, read().getInt("source"))
+        val before = System.currentTimeMillis() / 1000
+        connect()
+        val clock = read()
+        assertTrue(clock.getLong("utc") in before..System.currentTimeMillis() / 1000)
+        assertEquals(2, clock.getInt("source"))
+        time += 3500
+        assertEquals(clock.getLong("utc") + 3, read().getLong("utc"))
+    }
+
+    @Test fun batteryHistoryFollowsSeparateCommittedChainsAndRestartsAfterReconnect() {
+        connect()
+        fun start() = act("batteryHistoryInfo").getJSONObject("history")
+        fun page(ring: Int, pos: String) = act("batteryHistoryPage", "ring" to ring,
+            "position" to pos).getJSONObject("page")
+        val info = start()
+        val curve = page(0, info.getString("curve"))
+        assertEquals("2", curve.getString("next"))
+        assertTrue(curve.getBoolean("gap"))
+        assertEquals(2, curve.getInt("lost"))
+        val point = curve.getJSONArray("records").getJSONObject(0)
+        assertEquals(1798762020L, point.getLong("utc"))
+        assertEquals(22869, point.getInt("ticks"))
+        assertEquals(-200.0, point.getDouble("ma"), 0.0)
+        assertEquals(4013.75, point.getDouble("mv"), 0.0)
+        val health = page(1, info.getString("health")).getJSONArray("records").getJSONObject(0)
+        assertEquals(1798794000L, health.getLong("utc"))
+        assertEquals(204800, health.getInt("ticks"))
+        assertEquals(0x1616, health.getJSONObject("raw").getInt("config"))
+        val values = health.getJSONObject("values")
+        assertEquals(122.4, values.getDouble("cycles"), 0.0)
+        assertEquals(1738.0, values.getDouble("nominal_capacity_mAh"), 0.0)
+        assertTrue(values.getDouble("age_pct") > 100)
+        val earlier = page(0, "2")
+        assertEquals("1", earlier.getString("next"))
+        val startup = earlier.getJSONArray("records").getJSONObject(0)
+        assertEquals(0, startup.getInt("utc"))
+        assertEquals(0x4001, startup.getInt("flags"))
+        assertEquals("0", page(0, "1").getString("next"))
+        act("disconnect")
+        connect()
+        assertTrue(session.request(obj("action" to "batteryHistoryPage", "version" to version,
+            "ring" to 1, "position" to "5")).has("error"))
+        assertEquals("5", page(1, start().getString("health")).getString("next"))
+    }
+
     @Test fun dacModeSurvivesReconnectAndReboot() {
         connect()
         for (mode in listOf(1, 2, 0)) {

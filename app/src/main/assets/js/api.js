@@ -32,9 +32,10 @@ export function createApi(session, {accept, onBusy}) {
   };
 
   // Page reads yield to user actions between requests. Never resend an uncertain action.
-  function request(action, args = {}) {
+  function request(action, args = {}, active) {
     const body = JSON.stringify({action, version: session.version, ...args});
     const run = async () => {
+      if (active && !active()) return null;
       // Drop a queued background poll if a user command is waiting behind it.
       if (["poll", "stats"].includes(action) && waiting && !args.foreground) return null;
       if (action === "current" && args.revision !== session.playback?.revision) return null;
@@ -45,7 +46,7 @@ export function createApi(session, {accept, onBusy}) {
       });
       // A page is consumed by its list. Only redraw the rest of the UI if
       // events arrived or GET_QUEUE discovered a different order or cursor.
-      const listRead = action === "catalogRows" || action === "queueView";
+      const listRead = action === "catalogRows" || action === "queueView" || action === "batteryHistoryPage";
       if (!listRead || data.error || data.warning || data.version !== session.version ||
           data.sample !== session.sample || data.order?.id !== session.order?.id ||
           data.order?.index !== session.order?.index) render(data);

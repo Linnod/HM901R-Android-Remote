@@ -111,9 +111,11 @@ Visual preferences save immediately on the phone. In player settings with a
   and Now playing. Hold and drag a line to move it. Tap it to select fields or
   hide it. **Font, color & order** sets separators, order, color, weight, italics
   and base size (8–48 px before scaling). Changes are immediate. Undo also reverses Reset.
-- **Battery → Style** sets the level source, indicator and color thresholds.
-  **Allow charging** sends changes immediately and shows the confirmed state.
-  **Battery → Advanced Stats** shows detailed readings and raw registers.
+- **Battery → Style** sets the level source, indicator and color thresholds. **Allow charging** applies immediately and shows the confirmed state. **Advanced Stats** shows live readings and registers.
+- **Battery → Battery history** works during playback. Pull down at the top of either tab and release to refresh both histories. A full-screen record stays visible until the batch is ready. **Load older readings** extends the active tab. Readings stay in memory while this screen is open.
+  The app sets UTC on connection. **Discharge** shows local time across power cycles. Tap a measured point for its time. ≈ marks an estimate from the battery timer within a continuous run. Undated readings follow recording order. Smooth lines break at restarts, gaps, resets and clock reversals. **Current** scales to the loaded readings and always includes zero, with orange shading below for discharge and green above for charging.
+  **Health** plots usable capacity and estimated cell capacity against charge cycles. Select full-charge readings under similar conditions. From the fourth, changes in estimated cell capacity use the median of the first three.
+  Pinch any graph to zoom all three plots in the tab. Drag horizontally to pan, tap to select a reading or double-tap to see the full range. Refreshing clears selections and zoom. **First reading after battery replacement** splits a series until you close history. Gaps, resets, profile changes and decreasing cycles also split series.
 - **Player LEDs** controls gain, output and USB DAC indication separately. Each defaults to two seconds on change. Choose Off or continuous indication,
   or set a shared duration of 1, 2, 3, 5 or 10 seconds. Charging and library
   rebuild LEDs have separate switches. The blue Bluetooth LED is independent.
@@ -141,10 +143,8 @@ Visual preferences save immediately on the phone. In player settings with a
 
 - [Activity](app/src/main/java/io/lite/remote/MainActivity.kt) connects the local [UI](app/src/main/assets/index.html) to the [service](app/src/main/java/io/lite/remote/RemoteService.kt).
 - [Wire](app/src/main/java/io/lite/remote/Wire.kt) repairs transfers. [API](app/src/main/java/io/lite/remote/Api.kt) validates replies and events.
-- [Session](app/src/main/java/io/lite/remote/Session.kt) coordinates commands without replaying uncertain writes.
-  It reads DAC mode on connection, foreground sync and [editor](app/src/main/assets/js/dac-mode.js) entry.
+- [Session](app/src/main/java/io/lite/remote/Session.kt) coordinates commands without replaying uncertain writes. It reads DAC mode on connection, foreground sync and [editor](app/src/main/assets/js/dac-mode.js) entry.
 - [PlayerAudio](app/src/main/java/io/lite/remote/PlayerAudio.kt) handles volume, gain and output. [DeviceSettings](app/src/main/java/io/lite/remote/DeviceSettings.kt) handles settings, timers and diagnostics.
 - [Catalog](app/src/main/java/io/lite/remote/Catalog.kt) downloads on the service worker. [CatalogStore](app/src/main/java/io/lite/remote/CatalogStore.kt) verifies zlib, metadata and folders before cache replacement.
-- [Queue](app/src/main/java/io/lite/remote/Queue.kt) resolves pages against the cache. The [library model](app/src/main/assets/js/catalog-model.js) indexes tracks, groups albums and restores navigation.
-- [Sorting](app/src/main/assets/js/catalog-sort.js) controls display order. [Connection](app/src/main/assets/js/connection.js) handles polling and reconnects.
+- [Queue](app/src/main/java/io/lite/remote/Queue.kt) resolves pages against the cache. The [library model](app/src/main/assets/js/catalog-model.js) indexes tracks, groups albums and restores navigation. [Sorting](app/src/main/assets/js/catalog-sort.js) controls display order. [Connection](app/src/main/assets/js/connection.js) handles polling and reconnects.
 - [Tests](app/src/test/java/io/lite/remote) use byte vectors, in-memory peers and Robolectric. Verify pairing, timing, WebView and vendor power restrictions on hardware.

@@ -112,6 +112,9 @@ internal class Session(
         queue = PlayerQueue(link, catalog)
         version++
         link.open()
+        val utc = System.currentTimeMillis() / 1000
+        if (utc in Api.utcRange && link.call("SET_TIME", utc).getLong("utc") != utc)
+            throw ProtocolError("Clock confirmation mismatch")
         if (info != null) queue!!.refresh()
         battery = link.batteryGauge()
         val sleep = link.sleepTimer()
@@ -223,6 +226,9 @@ internal class Session(
             "setSleep" -> return link.sleepTimer(data.number("seconds", 86400))
             "settings", "saveSettings" -> return link.settings(data, save = action == "saveSettings")
             "battery" -> battery = link.batteryGauge()
+            "batteryHistoryInfo" -> return obj("history" to link.history.start(link))
+            "batteryHistoryPage" -> return obj("page" to link.history.next(link, data.number("ring", 1).toInt(),
+                data.optString("position")))
             "system" -> {
                 val system = link.call("GET_SYSTEM_INFO")
                 val media = if (info != null && connection == version)

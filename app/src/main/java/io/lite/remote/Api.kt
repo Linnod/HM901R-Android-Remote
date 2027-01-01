@@ -9,6 +9,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
+import java.util.zip.CRC32
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import java.util.zip.ZipException
@@ -22,6 +23,7 @@ internal class Rejected(
 
 /** Current Player API v1. Multi-byte integers on the wire are little endian. */
 internal object Api {
+    val utcRange = 1577836800L..4102444799L
     private val commands = """
         GET_DEVICE_INFO GET_STATE GET_TRACK_INFO PLAY PLAY_INDEX GET_QUEUE PAUSE RESUME STOP
         NEXT PREV SEEK SET_SHUFFLE SET_REPEAT SET_VOLUME SET_GAIN SET_OUTPUT GET_BATTERY
@@ -31,7 +33,9 @@ internal object Api {
         REBUILD_LIBRARY CANCEL_LIBRARY_REBUILD GET_SYSTEM_INFO GET_SYSTEM_STATS GET_DIAGNOSTICS
         GET_OTA_STATUS OTA_BEGIN OTA_DATA OTA_CANCEL REBOOT POWER_OFF GET_LED_SETTINGS SET_LED_SETTINGS
     """.trim().split(Regex("\\s+")).mapIndexed { i, name -> name to i + 1 }.toMap() +
-        mapOf("GET_DAC_MODE" to 0x35, "SET_DAC_MODE" to 0x36)
+        mapOf("GET_DAC_MODE" to 0x35, "SET_DAC_MODE" to 0x36,
+            "GET_BATTERY_HISTORY_INFO" to 0x37, "GET_BATTERY_HISTORY" to 0x38,
+            "GET_TIME" to 0x39, "SET_TIME" to 0x3a)
     private val statuses = listOf("OK", "UNKNOWN_COMMAND", "INVALID_ARGUMENT", "ERROR")
     const val REBUILD_ERROR = 6
     val rebuildStages = 1 until REBUILD_ERROR
@@ -64,6 +68,7 @@ internal object Api {
         "STARTUP_SETTINGS" to Layout("BBBBBB?", "volume_mode volume volume_limit gain output restore_mode auto_resume")
     )
     private val requests = mapOf(
+        "SET_TIME" to Layout("I", "utc"),
         "PLAY_INDEX" to Layout("I", "index"),
         "GET_QUEUE" to Layout("II", "offset limit"),
         "SEEK" to Layout("II", "track_id position_ms"),
@@ -72,7 +77,11 @@ internal object Api {
         "OTA_BEGIN" to Layout("II", "size crc")
     ) + settings.mapKeys { "SET_" + it.key }
     private val replies = mapOf(
+        "GET_TIME" to Layout("IIB", "utc boot_utc source"),
+        "SET_TIME" to Layout("I", "utc"),
         "GET_DEVICE_INFO" to Layout("IIHI", "device_id firmware_version api_version firmware_crc"),
+        "GET_BATTERY_HISTORY_INFO" to Layout("IIIIUUIII",
+            "phase error installation_id failed_sweeps curve health pending commits max_write_us"),
         "GET_STATE" to Layout("BIIBBB??BB??BIB", "playback track_id position_ms volume gain output hold shuffle " +
             "repeat battery charging charging_enabled card library_version library_stage"),
         "GET_BATTERY" to Layout("HHHHhhHHHHHhHHHHHHHHHhHHH", "rep_soc vf_soc voltage avg_voltage current avg_current " +
@@ -131,6 +140,11 @@ internal object Api {
         val code = commands[name] ?: throw ProtocolError("Unknown command $name")
         fun buffer(size: Int) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).put(code.toByte())
         when (name) {
+            "GET_BATTERY_HISTORY" -> {
+                val position = args.getOrNull(1) as? ULong ?: throw ProtocolError("Expected u64 position")
+                verify(args.size == 2 && position != 0uL, "Expected ring and nonzero u64 position")
+                return buffer(10).put(number(args[0], 1).toByte()).putLong(position.toLong()).array()
+            }
             "GET_TRACK_INFO" -> {
                 val ids = args.singleOrNull() as? List<*> ?: throw ProtocolError("Expected track IDs")
                 verify(ids.size <= (Wire.MAX - 5) / 4, "Too many IDs")
@@ -197,6 +211,18 @@ internal object Api {
             valid(n(key) <= max || (sentinel && n(key) == 255L), key)
         }
         when (name) {
+            "SET_TIME" -> valid(n("utc") in utcRange, "UTC")
+            "GET_TIME" -> {
+                val utc = n("utc")
+                val boot = n("boot_utc")
+                val source = n("source")
+                valid(if (source == 0L) utc == 0L && boot == 0L
+                    else source in 1L..2L && boot in 1L..utc && utc in utcRange, "clock")
+            }
+            "GET_BATTERY_HISTORY_INFO" -> {
+                valid(n("phase") <= 5 && n("error") <= 8 && n("pending") <= 0xffffff, "history status")
+                if (n("phase") == 4L) valid(n("error") == 0L && n("installation_id") != 0L, "ready journal")
+            }
             "GET_BUTTONS", "SET_BUTTONS" -> for (key in data.keys()) valid(n(key) <= 14, key)
             "GET_LED_SETTINGS", "SET_LED_SETTINGS" ->
                 valid(n("gain_mode") <= 2 && n("output_mode") <= 2 && n("usb_mode") <= 2 &&
@@ -259,6 +285,12 @@ internal object Api {
                 }
                 page.put("tracks", ids)
             }
+            "GET_BATTERY_HISTORY" -> {
+                val sector = bytes(508)
+                val crc = uint()
+                verify(CRC32().apply { update(sector) }.value == crc, "Invalid battery history CRC")
+                obj("sector" to sector, "crc" to crc)
+            }
             "GET_LIBRARY", "GET_DIAGNOSTICS" -> {
                 val n = uint()
                 verify(n == (data.size - 6).toLong(), "Invalid byte list size")
@@ -267,6 +299,8 @@ internal object Api {
             else -> record(name, replies[name] ?: empty)
         }
     }
+
+    fun batteryRecord(bytes: ByteArray) = read(bytes) { record("GET_BATTERY", replies.getValue("GET_BATTERY")) }
 
     /** Engineering units alongside the original unsigned and signed gauge registers. */
     fun battery(data: JSONObject): JSONObject {
@@ -311,6 +345,8 @@ internal object Api {
                     'h' -> short().toInt()
                     'I' -> uint()
                     'Q' -> size()
+                    // Journal counters can exceed both Long.MAX_VALUE and JS integer precision.
+                    'U' -> java.lang.Long.reverseBytes(input.readLong()).toULong().toString()
                     '?' -> when (octet()) {
                         0 -> false
                         1 -> true

@@ -43,6 +43,7 @@ class SessionTest {
             orderUncertain = false
             val code = raw[0].toInt()
             return respond(code) ?: when (code) {
+                0x3a -> bytes("3a00") + raw.copyOfRange(1, 5)
                 1 -> device
                 2 -> state
                 6 -> bytes("0600") + words(0, 0, 0)
@@ -70,6 +71,127 @@ class SessionTest {
         assertFalse(result.optString("error"), result.has("error"))
         peer.requests.clear()
         return result
+    }
+
+    @Test fun committedWindowsExcludeTheLastSixteenPositionsEvenAtUnsignedHeads() {
+        connect()
+        val head = ULong.MAX_VALUE
+        val sectors = listOf(historySector(0, 1, 0), historySector(1, 1, 0))
+        peer.respond = {
+            when (it) {
+                0x37 -> packet {
+                    u8(0x37, 0); u32(4, 0, 1, 0); u64(-1); u64(-1); u32(0, 0, 0)
+                }
+                0x28 -> bytes("2800 05000000 3ba0f7ff 444f4f47 00 01000000 00")
+                0x38 -> {
+                    val request = ByteBuffer.wrap(peer.requests.last()).order(ByteOrder.LITTLE_ENDIAN)
+                    val pos = request.getLong(2)
+                    val sector = sectors[request.get(1).toInt()]
+                    val data = ByteBuffer.wrap(sector).order(ByteOrder.LITTLE_ENDIAN)
+                    data.putLong(8, pos).putLong(16, pos - 16)
+                    data.putInt(508, java.util.zip.CRC32().apply { update(sector, 0, 508) }.value.toInt())
+                    bytes("3800") + sector
+                }
+                else -> null
+            }
+        }
+        send("batteryHistoryInfo")
+        for ((ring, window) in listOf(24528, 8144).withIndex()) {
+            var position = head.toString()
+            for (distance in 0 until window step 16) {
+                assertEquals((head - distance.toULong()).toString(), position)
+                position = send("batteryHistoryPage", "ring" to ring, "position" to position)
+                    .getJSONObject("page").getString("next")
+            }
+            assertEquals("0", position)
+        }
+    }
+
+    @Test fun historyRetriesOnlyBusyPlaybackPagesWithinTheSameSnapshot() {
+        connect()
+        peer.pending = { peer.event(bytes("81 01 00000000")) }
+        var refusals = 9
+        var failure = bytes("3803")
+        peer.respond = {
+            when (it) {
+                0x37 -> packet { u8(0x37, 0); u32(4, 0, 1, 0); u64(2); u64(1); u32(0, 0, 0) }
+                0x28 -> bytes("2800 05000000 3ba0f7ff 444f4f47 00 01000000 00")
+                0x38 -> if (refusals-- > 0) failure else {
+                    val request = ByteBuffer.wrap(peer.requests.last()).order(ByteOrder.LITTLE_ENDIAN)
+                    val pos = request.getLong(2)
+                    bytes("3800") + historySector(request.get(1).toInt(), pos, pos - 1)
+                }
+                else -> null
+            }
+        }
+        fun next(ring: Int, pos: Int) = send("batteryHistoryPage", "ring" to ring, "position" to pos.toString())
+        send("batteryHistoryInfo")
+        repeat(9) { assertEquals(25, next(0, 2).getJSONObject("page").getInt("retryAfterMs")) }
+        assertEquals("1", next(0, 2).getJSONObject("page").getString("next"))
+        assertEquals(1, peer.commands.count { it == 0x37 })
+        assertEquals(10, peer.commands.count { it == 0x38 })
+        peer.requests.takeLast(10).forEach { assertArrayEquals(bytes("38000200000000000000"), it) }
+        assertEquals("0", next(1, 1).getJSONObject("page").getString("next"))
+        refusals = 10
+        repeat(9) { assertEquals(25, next(0, 1).getJSONObject("page").getInt("retryAfterMs")) }
+        assertTrue(next(0, 1).getString("error").contains("pull down to refresh"))
+        assertTrue(next(0, 1).has("error"))
+        assertEquals(21, peer.commands.count { it == 0x38 })
+        for (invalid in listOf(bytes("3802"), bytes("380301"), bytes("3800") + ByteArray(512),
+            bytes("3800") + historySector(1, 1, 0))) {
+            send("batteryHistoryInfo")
+            failure = invalid
+            refusals = 1
+            val before = peer.requests.size
+            assertTrue(next(0, 2).has("error"))
+            assertTrue(next(1, 1).has("error"))
+            assertEquals(before + 1, peer.requests.size)
+        }
+        send("batteryHistoryInfo")
+        peer.respond = { throw SocketTimeoutException() }
+        val before = peer.requests.size
+        assertTrue(next(0, 2).has("error"))
+        assertEquals(before + 1, peer.requests.size)
+    }
+
+    @Test fun historyErrorsInvalidateBothCursorsWithoutControllingPlayback() {
+        connect()
+        var phase = 4
+        var head = 0L
+        var sector = byteArrayOf(0x38, 3)
+        peer.respond = {
+            when (it) {
+                0x37 -> packet {
+                    u8(0x37, 0); u32(phase, 0, 1, 0); u64(head); u64(head); u32(0, 0, 0)
+                }
+                0x28 -> bytes("2800 05000000 3ba0f7ff 444f4f47 00 01000000 00")
+                0x38 -> sector
+                else -> null
+            }
+        }
+        fun start() = send("batteryHistoryInfo").getJSONObject("history")
+        fun next(ring: Int) = send("batteryHistoryPage", "ring" to ring, "position" to "1")
+        assertEquals("0", start().getString("curve"))
+        assertTrue(next(0).has("error"))
+        phase = 1
+        head = 1
+        assertEquals(1, start().getInt("phase"))
+        assertTrue(next(1).has("error"))
+        phase = 4
+        peer.pending = { peer.event(bytes("81 02 00000000")) }
+        start()
+        assertTrue(next(0).getString("error").contains("busy"))
+        assertTrue(next(1).has("error"))
+        assertEquals(1, peer.commands.count { it == 0x38 })
+        sector = bytes("3800") + historySector(0, 1, 0)
+        sector[100]++
+        start()
+        assertTrue(next(0).getString("error").contains("checksum"))
+        assertTrue(next(1).has("error"))
+        sector[100]--
+        start()
+        assertEquals("0", next(0).getJSONObject("page").getString("next"))
+        assertTrue(peer.commands.all { it in listOf(0x37, 0x38, 0x28) })
     }
 
     @Test fun dacWritesUseOnlyConfirmedValuesAndRefreshPlayback() {
@@ -106,7 +228,7 @@ class SessionTest {
             peer.respond = { if (it == 0x35) bytes("350002") else null }
             assertEquals(2, send("connect", "mode" to "bluetooth").getInt("dacMode"))
             assertTrue(send("setDacMode", "version" to old, "mode" to 1).has("error"))
-            assertEquals(listOf(0x36, 1, 2, 6, 18, 20, 0x35), peer.commands)
+            assertEquals(listOf(0x36, 1, 2, 0x3a, 6, 18, 20, 0x35), peer.commands)
             send("disconnect")
             peer.respond = { null }
         }
@@ -129,7 +251,7 @@ class SessionTest {
         connect()
         assertNotEquals(first, lines.first().substringBefore(" ms="))
         val stages = lines.filter { " ok " in it }.map { it.substringAfter("stage=").substringBefore(' ') }
-        assertEquals(listOf("SYNC", "GET_DEVICE_INFO", "GET_STATE", "GET_QUEUE", "GET_BATTERY", "GET_SLEEP", "GET_DAC_MODE", "POLL"), stages)
+        assertEquals(listOf("SYNC", "GET_DEVICE_INFO", "GET_STATE", "SET_TIME", "GET_QUEUE", "GET_BATTERY", "GET_SLEEP", "GET_DAC_MODE", "POLL"), stages)
         assertTrue("stage=ready connected" in lines.last())
         lines.clear()
         repeat(5) { session.poll() }
@@ -478,7 +600,7 @@ class SessionTest {
         assertFalse(session.connected)
         assertTrue(peer.closed)
         send("connect", "mode" to "bluetooth")
-        assertEquals(listOf(10, 1, 2, 6, 18, 20, 0x35), peer.commands)
+        assertEquals(listOf(10, 1, 2, 0x3a, 6, 18, 20, 0x35), peer.commands)
         peer.pending = { throw java.io.IOException("private text") }
         val lost = session.poll()!!
         assertFalse(lost.getString("error").contains("private"))

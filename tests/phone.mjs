@@ -14,8 +14,257 @@ import { setupFontSizes } from "../app/src/main/assets/js/font-size.js";
 import { setupDacMode } from "../app/src/main/assets/js/dac-mode.js";
 import { firmwareLabel } from "../app/src/main/assets/js/diagnostics.js";
 import { setupCharging } from "../app/src/main/assets/js/battery.js";
+import { readHistoryPage, setupHistoryPull } from "../app/src/main/assets/js/battery-history.js";
+import { currentTicks, historyWindow, traceHistory } from "../app/src/main/assets/js/history-plot.js";
+import { addPage, comparison, dischargeAxis, eligible, historyGroups, historyRing, sampleTime } from "../app/src/main/assets/js/history-model.js";
 import { notify, showCover } from "../app/src/main/assets/js/ui.js";
 import { selection } from "../app/src/main/assets/js/library-actions.js";
+
+function inZone(t, zone) {
+  const saved = process.env.TZ;
+  t.after(() => {
+    if (saved === undefined) delete process.env.TZ;
+    else process.env.TZ = saved;
+  });
+  process.env.TZ = zone;
+}
+
+const epoch = 1798759853;
+test("History zoom anchors a sample, pans within bounds and returns to the full range", () => {
+  assert.deepEqual(historyWindow(101,0,100,30,2,0),[15,65]);
+  assert.deepEqual(historyWindow(101,15,65,30,1,.2),[5,55]);
+  assert.deepEqual(historyWindow(101,15,65,30,1,-1),[50,100]);
+  assert.deepEqual(historyWindow(101,15,65,30,1,1),[0,50]);
+  assert.deepEqual(historyWindow(101,15,65,30,.25,0),[0,100]);
+  assert.deepEqual(historyWindow(101,15,65,65,100,0),[64,65]);
+  assert.deepEqual(historyWindow(2,0,1,1,2,0),[0,1]);
+  assert.deepEqual(historyWindow(1,0,0,0,2,0),[0,0]);
+});
+
+test("History current scale includes zero and rounds both signs to a common step", () => {
+  assert.deepEqual(currentTicks(-250,-23),[-300,-200,-100,0]);
+  assert.deepEqual(currentTicks(-250,520),[-300,0,300,600]);
+  assert.deepEqual(currentTicks(20,520),[0,200,400,600]);
+  assert.deepEqual(currentTicks(0,0),[-1,0,1]);
+  assert.deepEqual(currentTicks(-0.2,0.1),[-1,0,1]);
+});
+
+test("History curves and fills respect samples, gaps, sharp peaks and equal cycle counts", () => {
+  const xs = [0,1,7,9,10,10,12,17], ys = [-240,-20,-270,-5,80,40,120,10];
+  const points = ys.map((y,i) => ({y,cut:i === 3 || i === 7}));
+  const moves = [], ends = [], edges = [];
+  const path = {
+    moveTo(x,y) { moves.push([x,y]); },
+    bezierCurveTo(x1,y1,x2,y2,x,y) {
+      const i = ys.indexOf(y);
+      assert.equal(x,xs[i]);
+      assert(xs[i-1] <= x1 && x1 <= x2 && x2 <= x);
+      for (const v of [y1,y2]) assert(v >= Math.min(y,ys[i-1]) && v <= Math.max(y,ys[i-1]));
+      ends.push(y);
+    }
+  };
+  const area = {moveTo(){}, bezierCurveTo(){}, lineTo(x,y){edges.push([x,y]);}, closePath(){}};
+  traceHistory(path,area,points,i=>xs[i],p=>p.y,0);
+  assert.deepEqual(moves,[[0,-240],[9,-5],[17,10]]);
+  assert.deepEqual(ends,[-20,-270,80,40,120]);
+  assert.deepEqual(edges,[[7,0],[0,0],[12,0],[9,0],[17,0],[17,0]]);
+});
+
+test("History refresh requires a released downward pull at the top while idle", () => {
+  const events = {};
+  let busy = false, calls = 0;
+  const page = {
+    scrollTop:0, getAttribute:() => String(busy),
+    addEventListener:(name, fn) => { events[name] = fn; }
+  };
+  const pull = {style:{removeProperty(){},setProperty(){}},removeAttribute(){},setAttribute(){},toggleAttribute(){}};
+  setupHistoryPull(page, pull, {}, () => calls++);
+  const touch = (clientY,clientX=0) => ({
+    touches:[{clientX,clientY}], target:{closest:()=>null}, cancelable:true, preventDefault(){}
+  });
+  function drag(y,x) {
+    events.touchstart(touch(0));
+    events.touchmove(touch(y,x));
+  }
+  page.scrollTop = 20;
+  drag(100); events.touchend();
+  page.scrollTop = 0;
+  busy = true;
+  drag(100); events.touchend();
+  busy = false;
+  drag(80,120); events.touchend();
+  drag(80); events.touchcancel(); events.touchend();
+  drag(80); events.touchmove(touch(20)); events.touchend();
+  drag(80);
+  assert.equal(calls,0);
+  events.touchend();
+  assert.equal(calls,1);
+});
+
+test("History waits between attempts, retains the exact request and cancels during backoff", async t => {
+  const original = globalThis.setTimeout;
+  t.after(() => { globalThis.setTimeout = original; });
+  let resume, active = true;
+  globalThis.setTimeout = (callback,ms) => {
+    assert.equal(ms,25);
+    resume = callback;
+  };
+  const calls = [], position = "18446744073709551615";
+  const api = {request: async (action,args) => {
+    calls.push([action,args]);
+    return {page:calls.length === 2 ? {position,next:"0"} : {retryAfterMs:25}};
+  }};
+  const read = () => readHistoryPage(api,1,position,()=>active);
+  const result = read();
+  await Promise.resolve();
+  assert.equal(calls.length,1);
+  resume();
+  assert.deepEqual(await result,{position,next:"0"});
+  assert.deepEqual(calls,Array(2).fill(["batteryHistoryPage",{ring:1,position}]));
+  const cancelled = read();
+  await Promise.resolve();
+  active = false;
+  resume();
+  assert.equal(await cancelled,undefined);
+  assert.equal(calls.length,3);
+});
+
+test("History surfaces terminal errors without issuing another request", async () => {
+  let calls = 0;
+  const api = {request:async () => { calls++; return {error:"Pull down to refresh"}; }};
+  await assert.rejects(readHistoryPage(api,0,"1",()=>true),/Pull down to refresh/);
+  assert.equal(calls,1);
+});
+
+const reading = (utc, ticks, flags = 0) => ({utc, ticks, flags});
+const curvePage = (position, next, records) => ({installation:5, ring:0, position, next, crc:1, gap:false, lost:0, records});
+function curve(...records) {
+  const ring = historyRing("1");
+  addPage(ring, curvePage("1","0",records));
+  return historyGroups(ring,false)[0].points;
+}
+
+test("Battery history keeps exact cursors, page order, older selections and boundaries across power cycles", () => {
+  const ring = historyRing("18446744073709551615");
+  const page = curvePage(ring.next,"18446744073709551611",[
+    reading(epoch+600,5000,0x4000), reading(epoch+660,5341), reading(epoch+780,6024,0x400)
+  ]);
+  addPage(ring,page);
+  addPage(ring,page);
+  assert.equal(ring.pages.size,1);
+  assert.throws(() => addPage(ring,{...page,crc:4}),/Refresh/);
+  const selected = historyGroups(ring,false)[0].points[1];
+  addPage(ring,{...curvePage(ring.next,"0",[reading(epoch,0),reading(epoch+60,341,0x1000)]),gap:true,lost:3});
+  const groups = historyGroups(ring,false);
+  assert.equal(groups.length,1);
+  const points = groups[0].points;
+  assert.equal(points[3],selected);
+  assert.deepEqual(points.map(p => p.cut),[true,false,true,false,true]);
+  assert.deepEqual(points.map(p => p.lost),[3,0,0,0,0]);
+  assert.deepEqual([...dischargeAxis(points).x],[0,60,600,660,780]);
+});
+
+test("Only original UTC anchors with ticks can date missing readings, also after loading older data", t => {
+  inZone(t,"Asia/Kathmandu");
+  const ring = historyRing("2");
+  addPage(ring,curvePage("2","1",[reading(0,256),reading(0,768),reading(epoch+200,1024)]));
+  const first = historyGroups(ring,false)[0].points[0];
+  assert.equal(first.time,epoch+65);
+  addPage(ring,curvePage("1","0",[reading(epoch,0,0x4000)]));
+  const points = historyGroups(ring,false)[0].points;
+  assert.deepEqual(points.map(p=>p.time),[epoch,epoch+45,epoch+155,epoch+200]);
+  assert.equal(first.utc,0);
+  assert.equal(sampleTime(first),"≈ 1 Jan 2027 · 05:16:38");
+  assert.equal(sampleTime(points[0]),"1 Jan 2027 · 05:15:53");
+});
+
+test("No inferred date crosses FIRST, closing, gap, reset, unavailable timer or timer rollback", () => {
+  for (const [left,right,a,b] of [[0,0x4000,0,256],[0x1000,0,0,256],[0,0x400,0,256],
+    [0,0x800,0,256],[0,0,null,256],[0,0,0,null],[0,0,800,600]]) {
+    for (const reverse of [false,true]) {
+      const points = curve(reading(reverse?0:epoch,a,left),reading(reverse?epoch:0,b,right));
+      assert.equal(sampleTime(points[reverse?0:1]),"No date");
+      assert.equal(points[1].cut,true);
+    }
+  }
+  const unknown = curve(reading(0,0),reading(0,256));
+  assert.deepEqual(dischargeAxis(unknown).labels,["#1\nNo date","#2\nNo date"]);
+  assert.equal(dischargeAxis(unknown).undated,2);
+  assert.equal(curve(reading(1577836800,512),reading(0,513))[1].time,1577836800);
+  assert.equal(curve(reading(0,0),reading(1577836800,256))[0].time,0);
+});
+
+test("A clock rollback breaks the curve without changing record order or the next interval", () => {
+  const points = curve(reading(epoch,0),reading(epoch+60,341),reading(epoch-60,682),
+    reading(epoch,1024),reading(epoch+120,1),reading(epoch+180,342,0x1000),reading(epoch+240,683));
+  assert.deepEqual(points.map(p=>p.cut),[false,false,true,false,true,false,true]);
+  const x = dischargeAxis(points).x;
+  assert.ok(x[2]>x[1]);
+  assert.equal(x[3]-x[2],60);
+  assert.equal(x[4]-x[3],120);
+  assert.deepEqual([...dischargeAxis(curve(reading(epoch,0),reading(epoch,2),reading(epoch+60,341))).x],
+    [0,0,60]);
+});
+
+test("Local midnight and DST affect labels only, not the elapsed distance", t => {
+  inZone(t,"Europe/Madrid");
+  const pair = iso => {
+    const utc = Date.parse(iso)/1000;
+    const axis = dischargeAxis(curve(reading(utc,0),reading(utc+37,210)));
+    assert.equal(axis.x[1],37);
+    return axis.labels;
+  };
+  assert.deepEqual(pair("2026-12-31T22:59:53Z"),["23:59:53\n31 Dec 2026","00:00:30\n1 Jan 2027"]);
+  assert.deepEqual(pair("2026-03-29T00:59:53Z"),["01:59:53\n29 Mar 2026","03:00:30\n29 Mar 2026"]);
+  assert.deepEqual(pair("2026-10-25T00:59:53Z"),["02:59:53\n25 Oct 2026","02:00:30\n25 Oct 2026"]);
+});
+
+function healthRing() {
+  const ring = historyRing("5");
+  for (let i = 5; i > 0; i--) {
+    const nominal = [0,1900,1800,2000,1995,1710][i];
+    addPage(ring, {installation:7, ring:1, position:String(i), next:String(i-1), crc:i,
+      records:[{reason:2, flags:0x4000, utc:epoch+i*60, ticks:i*341,
+        raw:{cycles:i, status:0, nominal_capacity:nominal * 2}, values:{nominal_capacity_mAh:nominal}}]});
+  }
+  return ring;
+}
+
+test("Health startup readings share one comparison series but not time anchors or connecting lines", () => {
+  const ring = healthRing();
+  const groups = historyGroups(ring,true,new Set());
+  assert.equal(groups.length,1);
+  const points = groups[0].points;
+  assert.ok(points.every(p=>p.cut));
+  points[2].utc = 0;
+  assert.equal(sampleTime(historyGroups(ring,true,new Set())[0].points[2]),"No date");
+});
+
+test("Health series split at every profile field, POR, counter regression, loss and replacement", () => {
+  for (const field of ["device_name","design_capacity","empty_voltage","charge_term_current","full_soc_threshold",
+    "status","cycles","gap","reset","replacement"]) {
+    const ring = healthRing(), replacements = new Set();
+    const points = historyGroups(ring,true,replacements)[0].points;
+    if (field === "replacement") replacements.add(points[2].key);
+    else if (field === "gap" || field === "reset") points[2][field] = true;
+    else for (const p of points.slice(2)) p.raw[field] = field === "cycles" ? 1 : 2;
+    assert.deepEqual(historyGroups(ring,true,replacements).map(g => g.points.length), [3,2], field);
+  }
+});
+
+test("Only selected comparable endpoints after three establish a signed change from median FullCapNom", () => {
+  const points = historyGroups(healthRing(),true,new Set())[0].points;
+  const selected = new Set(points.map(p => p.key));
+  assert.equal(comparison(points,points[2],selected), null);
+  const trend = comparison(points,points[3],selected);
+  assert.equal(trend.median,1900);
+  assert.equal(Math.round(trend.change),5);
+  assert.equal(Math.round(comparison(points,points[4],selected).change),-10);
+  for (const patch of [{reason:1},{reset:true},{gap:true},{raw:{nominal_capacity:0}},
+    {raw:{nominal_capacity:2000,status:2}}]) assert.equal(eligible({...points[0],...patch}),false);
+  selected.delete(points[0].key);
+  assert.equal(comparison(points,points[3],selected),null);
+});
 
 test("Device info decodes Native versions and preserves unassigned package numbers", () => {
   for (const [number, version] of [

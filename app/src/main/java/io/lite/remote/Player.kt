@@ -14,6 +14,7 @@ internal class Player(
     lateinit var state: JSONObject
         private set
     var recheckQueue = false
+    val history = BatteryHistory()
     var lastRequestMs: Long? = null
         private set
     private var since = 0L
@@ -87,7 +88,13 @@ internal class Player(
         lastRequestMs = System.currentTimeMillis()
         requests++
         if (repairs() > before) retried++
-        return Api.response(name, response)
+        return try {
+            Api.response(name, response)
+        } catch (e: ProtocolError) {
+            // A complete frame with a damaged journal sector only invalidates the read cursors.
+            if (name == "GET_BATTERY_HISTORY") throw UserError("Gap in history. Invalid page or checksum. Refresh to retry.")
+            throw e
+        }
     }
 
     private fun setting(name: String, data: JSONObject) {
