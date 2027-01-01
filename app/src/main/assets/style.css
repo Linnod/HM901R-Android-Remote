@@ -54,8 +54,8 @@ header h1{display:flex;gap:5px;align-items:center;white-space:nowrap}
 #settingsActions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
 #settingsActions #settingsStatus{width:100%;margin:0;color:var(--accent);overflow-wrap:anywhere}
 #settingsActions button{min-width:92px;min-height:40px;padding:8px 16px;font-size:.875rem;border:1px solid #43504e}
-#settingsActions :is(#settingsRead,#catalogDownload){margin-right:auto;min-width:5em;justify-content:flex-start;padding-inline:0;color:var(--accent);border:0}
-#settingsActions #settingsRead:disabled,#settingsCancel:disabled+#settingsSave{opacity:.8;cursor:progress}
+#settingsActions #catalogDownload{margin-right:auto;min-width:5em;justify-content:flex-start;padding-inline:0;color:var(--accent);border:0}
+#settingsCancel:disabled+#settingsSave{opacity:.8;cursor:progress}
 #sleepActions{display:flex;gap:inherit;margin:0;padding:0;border:0;min-width:0}
 #settingsActions :is(#settingsSave,#sleepSet){background:var(--accent);border-color:transparent;color:#10221d;font-weight:650}
 #settingsActions :is(#settingsSave,#sleepSet):hover:enabled{background:var(--hover,#b2ffe3)}

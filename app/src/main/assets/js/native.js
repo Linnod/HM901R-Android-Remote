@@ -48,12 +48,11 @@ function setupStartupOutput(fields) {
 export function setupNative(session, api, settings) {
   let deadline = null, tick, deferred = false;
   const duration = [$("sleepMinutes"), $("sleepSecs")];
-  const read = $("settingsRead"), sleepFields = $("sleepFields");
+  const sleepFields = $("sleepFields");
   const sleepPage = $("sleepSettings");
 
   function sleepBusy(busy) {
     sleepFields.disabled = $("sleepActions").disabled = busy;
-    if (!sleepPage.hidden) read.disabled = busy;
     if (!busy) sleepPage.removeAttribute("aria-busy");
   }
 
@@ -95,7 +94,7 @@ export function setupNative(session, api, settings) {
     if (seconds && reply?.sleepSeconds === seconds) {
       for (const input of duration) input.defaultValue = input.value;
     }
-    $("sleepStatus").textContent = reply?.error || (reply?.sleepSeconds == null ? "Timer not confirmed. Read again."
+    $("sleepStatus").textContent = reply?.error || (reply?.sleepSeconds == null ? "Timer not confirmed. Pull down to refresh."
       : seconds != null && reply.sleepSeconds !== seconds ? "Showing the timer reported by the player." : "");
   }
   $("sleepSet").onclick = () => {
@@ -111,13 +110,13 @@ export function setupNative(session, api, settings) {
   settings.register("sleepSettings", {
     open() {
       $("sleepActions").hidden = false;
-      read.disabled = sleepFields.disabled;
       if (sleepFields.disabled) return;
       for (const input of duration) input.value = input.defaultValue;
       $("sleepStatus").textContent = "";
       if (deadline == null) return sleep();
     },
     read: () => sleep(),
+    busy: () => sleepFields.disabled,
     close() { $("sleepActions").hidden = true; }
   });
   $("sleepBadge").onclick = () => settings.open("sleepSettings");
@@ -215,7 +214,7 @@ export function setupNative(session, api, settings) {
       if (write && save.disabled) return;
       const version = session.version, request = ++generation;
       const params = write ? {name, values: values()} : {name};
-      read.disabled = fields.disabled = save.disabled = true;
+      fields.disabled = save.disabled = true;
       status.textContent = "";
       if (write) {
         settings.lock(true);
@@ -227,11 +226,10 @@ export function setupNative(session, api, settings) {
         clearProgress();
         settings.lock(false);
       } else section.removeAttribute("aria-busy");
-      read.disabled = false;
       saved = result?.settings;
       if (name === "PLAYBACK_SETTINGS") showPowerSaving(saved?.idle_delay_seconds);
       if (!saved) {
-        status.textContent = result?.error || "No confirmation. Read again.";
+        status.textContent = result?.error || "No confirmation. Pull down to refresh.";
         return;
       }
       if (write && !result.error) {
@@ -246,6 +244,7 @@ export function setupNative(session, api, settings) {
     settings.register(section.id, {
       open: load,
       read: load,
+      dirty: () => !!saved && (!save.disabled || inputs.some(input => !input.disabled && !input.validity.valid)),
       save: () => startup
         ? askAction("Save startup settings?", "Check volume, gain, output and automatic playback first.",
             "Save to player", () => load(true))

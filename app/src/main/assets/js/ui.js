@@ -42,11 +42,60 @@ export function askAction(title, note, label, run) {
   dialog.showModal();
 }
 
+export function setupRefreshPull(page, refresh, {blocked, dirty} = {}) {
+  const pull = document.createElement("div"), hint = document.createElement("span");
+  pull.className = "loading refreshPull";
+  pull.setAttribute("aria-hidden", "true");
+  pull.append($("loadingRecord").content.cloneNode(true), hint);
+  page.prepend(pull);
+  const available = () => !page.inert && !page.hidden && page.scrollTop <= 0 &&
+    page.getAttribute("aria-busy") !== "true" && !blocked?.();
+  let start;
+  function reset() {
+    start = null;
+    pull.removeAttribute("data-drag");
+    pull.removeAttribute("data-ready");
+    pull.style.removeProperty("height");
+  }
+  page.addEventListener("touchstart", event => {
+    reset();
+    if (event.touches.length !== 1 || !available() || event.target.closest("input,select,#batteryHistory label")) return;
+    const touch = event.touches[0];
+    start = {x:touch.clientX, y:touch.clientY, dirty:dirty?.()};
+  }, {passive:true});
+  page.addEventListener("touchmove", event => {
+    if (!start) return;
+    if (event.touches.length !== 1 || !event.cancelable || page.scrollTop > 0) return reset();
+    const dx = Math.abs(event.touches[0].clientX - start.x);
+    const dy = event.touches[0].clientY - start.y;
+    if (!start.drag) {
+      if (Math.max(dx, Math.abs(dy)) < 6) return;
+      if (dy <= dx) return reset();
+      start.drag = true;
+      pull.setAttribute("data-drag", "");
+    }
+    event.preventDefault();
+    start.ready = dy >= 64;
+    pull.toggleAttribute("data-ready", start.ready);
+    pull.style.height = Math.min(86, Math.max(0, dy * .85)) + "px";
+    pull.style.setProperty("--turn", dy * 4 + "deg");
+    hint.textContent = !start.ready ? "Pull down to refresh" :
+      start.dirty ? "Release to discard changes and refresh" : "Release to refresh";
+  }, {passive:false});
+  page.addEventListener("touchcancel", reset);
+  page.addEventListener("touchend", () => {
+    const ready = start?.ready && available();
+    reset();
+    if (ready) refresh();
+  });
+  return {pull, hint, reset};
+}
+
 // Only editors with an explicit save action get Save and Cancel.
 export function setupSettings() {
   const dialog = $("sorting"), menu = $("settingsMenu"), title = $("sortTitle"), detail = $("settingsDetail");
   const back = $("settingsBack"), close = $("settingsClose"), cancel = $("settingsCancel");
-  const save = $("settingsSave"), read = $("settingsRead");
+  const save = $("settingsSave");
   const editors = new Map();
   let active;
   const children = [];
@@ -92,6 +141,7 @@ export function setupSettings() {
     if (!active) return;
     while (children.length) leaveChild();
     const {page, entry, status, editor, scroll, saved} = active;
+    editor.resetPull?.();
     active = null;
     page.hidden = true;
     editor.close?.(saved);
@@ -138,7 +188,6 @@ export function setupSettings() {
     $("catalogDownload").hidden = $("catalogRescan").hidden = !library;
     save.hidden = cancel.hidden = !editor.save;
     save.disabled = true;
-    read.hidden = !editor.read;
     const direct = !dialog.open;
     if (direct) {
       librarySummary();
@@ -195,7 +244,6 @@ export function setupSettings() {
   };
   back.onclick = cancel.onclick = () => pop();
   save.onclick = () => { if (!save.disabled) return active.editor.save(); };
-  read.onclick = () => active.editor.read();
   dialog.oncancel = event => { if (close.disabled || motion.leaving) event.preventDefault(); };
   dialog.onclose = () => { if (!dialog.open) leave(); };
 
@@ -232,7 +280,16 @@ export function setupSettings() {
     else motion.exit(() => dialog.close(), true);
   };
 
-  return {register: (id, editor) => editors.set(id, editor), open, lock, reset, done: () => pop(true)};
+  function register(id, editor) {
+    if (editor.read) {
+      editor.resetPull = setupRefreshPull($(id), editor.read, {
+        blocked: () => detail.inert || close.disabled || editor.busy?.(),
+        dirty: editor.dirty
+      }).reset;
+    }
+    editors.set(id, editor);
+  }
+  return {register, open, lock, reset, done: () => pop(true)};
 }
 
 export function fileSize(bytes) {

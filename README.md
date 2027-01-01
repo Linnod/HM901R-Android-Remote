@@ -102,7 +102,7 @@ The gear on the connection screen opens **Settings** with **Theme** and **Share 
 For all settings, tap **Now playing** or swipe down from its header, then tap **Settings**.
 Swipe right to go back one level. The waveform returns directly to Now playing.
 Visual preferences save immediately on the phone. In player settings with a
-**Save** button, **Cancel** and **Back** discard unsaved changes.
+**Save** button, **Cancel** and **Back** discard unsaved changes. Pull down at the top and release to reload player settings (discarding edits) or refresh the sleep timer.
 
 - **Font size** has separate sliders for library and queue rows, the player
   and mini-player (80–140% each), and interface text (80–120%). Tap the small

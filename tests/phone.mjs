@@ -14,10 +14,10 @@ import { setupFontSizes } from "../app/src/main/assets/js/font-size.js";
 import { setupDacMode } from "../app/src/main/assets/js/dac-mode.js";
 import { firmwareLabel } from "../app/src/main/assets/js/diagnostics.js";
 import { setupCharging } from "../app/src/main/assets/js/battery.js";
-import { readHistoryPage, setupHistoryPull } from "../app/src/main/assets/js/battery-history.js";
+import { readHistoryPage } from "../app/src/main/assets/js/battery-history.js";
 import { currentTicks, historyWindow, traceHistory } from "../app/src/main/assets/js/history-plot.js";
 import { addPage, comparison, dischargeAxis, eligible, historyGroups, historyRing, sampleTime } from "../app/src/main/assets/js/history-model.js";
-import { notify, showCover } from "../app/src/main/assets/js/ui.js";
+import { notify, setupRefreshPull, showCover } from "../app/src/main/assets/js/ui.js";
 import { selection } from "../app/src/main/assets/js/library-actions.js";
 
 function inZone(t, zone) {
@@ -70,15 +70,23 @@ test("History curves and fills respect samples, gaps, sharp peaks and equal cycl
   assert.deepEqual(edges,[[7,0],[0,0],[12,0],[9,0],[17,0],[17,0]]);
 });
 
-test("History refresh requires a released downward pull at the top while idle", () => {
+test("Settings and history refresh require a released downward pull at the top while idle", t => {
   const events = {};
   let busy = false, calls = 0;
   const page = {
-    scrollTop:0, getAttribute:() => String(busy),
+    prepend(){}, scrollTop:0, getAttribute:() => String(busy),
     addEventListener:(name, fn) => { events[name] = fn; }
   };
   const pull = {style:{removeProperty(){},setProperty(){}},removeAttribute(){},setAttribute(){},toggleAttribute(){}};
-  setupHistoryPull(page, pull, {}, () => calls++);
+  const original = globalThis.document;
+  t.after(() => { globalThis.document = original; });
+  globalThis.document = {
+    createElement:tag => tag === "div" ? pull : {},
+    getElementById:() => ({content:{cloneNode(){}}})
+  };
+  pull.append = () => {};
+  let blocked = false;
+  const {hint, reset} = setupRefreshPull(page, () => calls++, {blocked:()=>blocked, dirty:()=>true});
   const touch = (clientY,clientX=0) => ({
     touches:[{clientX,clientY}], target:{closest:()=>null}, cancelable:true, preventDefault(){}
   });
@@ -93,9 +101,15 @@ test("History refresh requires a released downward pull at the top while idle", 
   drag(100); events.touchend();
   busy = false;
   drag(80,120); events.touchend();
+  drag(80); blocked = true; events.touchend();
+  drag(80); blocked = false; events.touchend();
+  drag(80); reset(); events.touchend();
+  events.touchstart({...touch(0), target:{closest:()=>({})}});
+  events.touchmove(touch(80)); events.touchend();
   drag(80); events.touchcancel(); events.touchend();
   drag(80); events.touchmove(touch(20)); events.touchend();
   drag(80);
+  assert.match(hint.textContent, /discard changes/);
   assert.equal(calls,0);
   events.touchend();
   assert.equal(calls,1);
@@ -375,8 +389,10 @@ test("Power saving validates delays and preserves Playback settings in both dire
   await editor.open();
   assert.ok(!idle.checked && delay.disabled && buttons.settingsSave.disabled);
   assert.equal(Number(delay.value), 10);
+  assert.equal(editor.dirty(), false);
   idle.checked = true;
   fields.oninput();
+  assert.equal(editor.dirty(), true);
   assert.ok(!delay.disabled && !buttons.settingsSave.disabled);
   delay.value = "3601";
   delay.validity.valid = false;

@@ -1,4 +1,4 @@
-import { $ } from "./ui.js";
+import { $, setupRefreshPull } from "./ui.js";
 import { addPage, comparison, dischargeAxis, eligible, historyGroups, historyRing, sampleTime } from "./history-model.js";
 import { makePlots } from "./history-plot.js";
 
@@ -44,51 +44,9 @@ function readings(point) {
   });
 }
 
-export function setupHistoryPull(page, pull, hint, refresh) {
-  let start;
-  function reset() {
-    start = null;
-    pull.removeAttribute("data-drag");
-    pull.removeAttribute("data-ready");
-    pull.style.removeProperty("height");
-  }
-  page.addEventListener("touchstart", event => {
-    reset();
-    if (event.touches.length !== 1 || page.scrollTop > 0 || page.inert ||
-        page.getAttribute("aria-busy") === "true" || event.target.closest("input,select,label")) return;
-    const touch = event.touches[0];
-    start = {x:touch.clientX, y:touch.clientY};
-  }, {passive:true});
-  page.addEventListener("touchmove", event => {
-    if (!start) return;
-    if (event.touches.length !== 1 || !event.cancelable || page.scrollTop > 0) return reset();
-    const dx = Math.abs(event.touches[0].clientX - start.x);
-    const dy = event.touches[0].clientY - start.y;
-    if (!start.drag) {
-      if (Math.max(dx, Math.abs(dy)) < 6) return;
-      if (dy <= dx) return reset();
-      start.drag = true;
-      pull.setAttribute("data-drag", "");
-    }
-    event.preventDefault();
-    start.ready = dy >= 64;
-    pull.toggleAttribute("data-ready", start.ready);
-    pull.style.height = Math.min(86, Math.max(0, dy * .85)) + "px";
-    pull.style.setProperty("--turn", dy * 4 + "deg");
-    hint.textContent = start.ready ? "Release to refresh" : "Pull down to refresh";
-  }, {passive:false});
-  page.addEventListener("touchcancel", reset);
-  page.addEventListener("touchend", () => {
-    const ready = start?.ready && !page.inert && !page.hidden;
-    reset();
-    if (ready) refresh();
-  });
-  return reset;
-}
-
 export function setupBatteryHistory(session, api, pages) {
   const status = $("historyStatus"), more = $("historyMore");
-  const page = $("batteryHistory"), pull = $("historyPull"), hint = $("historyHint");
+  const page = $("batteryHistory");
   const picker = $("historyGroup"), slider = $("historyPoint"), plots = $("historyPlots");
   const include = $("historyComparable"), replacement = $("historyReplacement");
   const tabs = [$("historyCurve"), $("historyHealth")];
@@ -251,7 +209,7 @@ export function setupBatteryHistory(session, api, pages) {
     render();
   };
   new ResizeObserver(() => draw?.(+slider.value)).observe(plots);
-  const resetPull = setupHistoryPull(page, pull, hint, () => load());
+  const {pull, hint, reset:resetPull} = setupRefreshPull(page, () => load());
   more.onclick = () => load(true);
   pages.register("batteryHistory", {
     open() {

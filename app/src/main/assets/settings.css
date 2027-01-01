@@ -39,7 +39,7 @@
   color:var(--muted);font:600 .6875rem/1.36 var(--font);text-transform:uppercase;
   letter-spacing:1.55px;margin:19px 15px 7px
 }
-#sorting h3:first-child{margin-top:2px}
+#sorting h3:first-child,#sorting .refreshPull+h3{margin-top:2px}
 #sorting .settingGroup{
   min-width:0;margin:0;padding:0;background:var(--pane);border-radius:19px;overflow:clip
 }
@@ -126,17 +126,18 @@ body:has(#holdBadge:not([hidden])) #holdState{color:var(--accent)}
 #batteryOptions [data-subpage]>svg{width:16px;height:16px;color:var(--muted)}
 #batteryOptions .settingGroup>*+*::before{content:"";position:absolute;inset:0 15px auto;height:1px;background:var(--line)}
 #chargingSwitch:disabled{opacity:.55}
-#batteryHistory{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;overflow-anchor:none}
-#historyPull{height:0;overflow:clip;display:flex;align-items:center;justify-content:center;gap:12px;
+#batteryHistory{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#batteryHistory,.native{overflow-anchor:none}
+.refreshPull{height:0;overflow:clip;display:flex;align-items:center;justify-content:center;gap:12px;
   font-size:.875rem;color:var(--muted);pointer-events:none}
-#historyPull .record{height:44px;box-shadow:none}
-#historyPull[data-ready]{color:var(--accent)}
-#batteryHistory[aria-busy=true]>:not(#historyPull){display:none}
-#historyPull[data-busy]{height:100%;flex-direction:column;gap:26px;color:var(--accent)}
-#historyPull[data-busy] .record{height:min(84vw,60dvh,420px);flex:none}
-#historyPull:not([data-busy]) .record{animation:none}
+.refreshPull .record{height:44px;box-shadow:none}
+.refreshPull[data-ready]{color:var(--accent)}
+#batteryHistory[aria-busy=true]>:not(.refreshPull){display:none}
+.refreshPull[data-busy]{height:100%;flex-direction:column;gap:26px;color:var(--accent)}
+.refreshPull[data-busy] .record{height:min(84vw,60dvh,420px);flex:none}
+.refreshPull:not([data-busy]) .record{animation:none}
 @media(prefers-reduced-motion:no-preference){
-  #historyPull[data-drag] .record{transform:rotate(var(--turn))}
+  .refreshPull[data-drag] .record{transform:rotate(var(--turn))}
 }
 #batteryHistory button{min-height:44px;font-weight:550;color:var(--accent);font-size:.875rem}
 .historyTabs,.historyBar{display:flex;align-items:center}
