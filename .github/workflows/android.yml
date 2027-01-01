@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
     paths-ignore:
       - '**.md'
   pull_request:
@@ -18,12 +16,14 @@ permissions:
 
 concurrency:
   group: android-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,52 +50,87 @@ jobs:
       - name: Run unit tests and lint
         run: ./gradlew --no-daemon test lintDebug lintRelease
 
+      - name: Build unsigned release APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: meta
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$APK" ]; then
+            echo "::error::Unsigned APK not found at $APK"
+            exit 1
+          fi
+          VERSION="$(sed -nE "s/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*'([^']+)'.*/\1/p" app/build.gradle | head -n 1)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read versionName from app/build.gradle"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unsigned APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 7
+          if-no-files-found: error
+
   release:
     needs: check
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+      - name: Check if release already exists
+        id: check_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $TAG already exists. Bump versionName in app/build.gradle to publish a new release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - uses: actions/setup-java@v4
+      - name: Download unsigned APK
+        if: steps.check_release.outputs.exists == 'false'
+        uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '21'
-          cache: gradle
+          name: unsigned-apk
 
-      - name: Install Android SDK components
+      - name: Install Android build-tools
+        if: steps.check_release.outputs.exists == 'false'
         run: |
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
 
-      - name: Restore signing key
+      - name: Sign and verify APK
+        if: steps.check_release.outputs.exists == 'false'
+        id: apk
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TAG: v${{ needs.check.outputs.version }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
             echo "::error::Missing ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD secret."
             exit 1
           fi
-          mkdir -p local/signing
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > local/signing/release.p12
-          printf 'password=%s\n' "$ANDROID_KEYSTORE_PASSWORD" > local/signing/keystore.properties
-
-      - name: Build signed release APK
-        run: ./gradlew --no-daemon assembleRelease
-
-      - name: Verify signed APK
-        id: apk
-        run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
-          OUT="hm901r-remote-${GITHUB_REF_NAME}.apk"
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" "$OUT"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > release.p12
+          OUT="hm901r-remote-${TAG}.apk"
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" sign \
+            --ks release.p12 \
+            --ks-key-alias hm901r \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$OUT" \
+            app-release-unsigned.apk
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$OUT"
           HASH="$(sha256sum "$OUT" | awk '{print $1}')"
           echo "file=$OUT" >> "$GITHUB_OUTPUT"
           echo "sha256=$HASH" >> "$GITHUB_OUTPUT"
@@ -103,15 +138,19 @@ jobs:
 
       - name: Remove signing key
         if: always()
-        run: rm -rf local/signing
+        run: rm -f release.p12
 
       - name: Publish GitHub Release
+        if: steps.check_release.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
           APK_FILE: ${{ steps.apk.outputs.file }}
           APK_SHA256: ${{ steps.apk.outputs.sha256 }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "$APK_FILE" \
-            --title "HM901R Remote ${GITHUB_REF_NAME}" \
+          gh release create "$TAG" "$APK_FILE" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "HM901R Remote ${TAG}" \
             --generate-notes \
             --notes "SHA-256 (\`${APK_FILE}\`): \`${APK_SHA256}\`"
