@@ -252,8 +252,7 @@ internal open class RemoteService : Service() {
             if (action !in listOf("poll", "stats", "catalogRows", "batteryHistoryPage") || result.has("error")) {
                 val name = action.takeIf { it.matches(Regex("[a-zA-Z]{1,24}")) } ?: "unknown"
                 val elapsed = (System.nanoTime() - start) / 1_000_000L
-                val failed = result.has("error")
-                Journal.record("$name time=$elapsed error=$failed")
+                Journal.record(Journal.requestLine(name, elapsed, result))
             }
             publish(id, result)
         }

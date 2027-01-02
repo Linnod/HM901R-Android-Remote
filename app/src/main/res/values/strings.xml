@@ -8,6 +8,11 @@
     <string name="connecting">Connecting to HM901R…</string>
     <string name="disconnect">Disconnect</string>
     <string name="share_log">Share log</string>
+    <string name="clear_log_title">Clear app log?</string>
+    <string name="clear_log_message">This permanently deletes all current and previous app log entries. Battery history on the player and exported copies will remain unchanged.</string>
+    <string name="clear_log">Clear</string>
+    <string name="log_cleared">App log cleared</string>
+    <string name="clear_log_error">Could not clear the app log</string>
     <string name="log_saved">Log saved</string>
     <string name="log_error">Could not export the log</string>
     <string name="art_browser_missing">No app can open the image search.</string>

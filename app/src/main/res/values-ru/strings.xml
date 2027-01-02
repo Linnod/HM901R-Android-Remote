@@ -7,6 +7,11 @@
     <string name="connecting">Подключение к HM901R…</string>
     <string name="disconnect">Отключиться</string>
     <string name="share_log">Отправить журнал</string>
+    <string name="clear_log_title">Очистить журнал приложения?</string>
+    <string name="clear_log_message">Все записи журнала приложения будут удалены без возможности восстановления. История батареи на плеере и экспортированные копии журнала сохранятся.</string>
+    <string name="clear_log">Очистить</string>
+    <string name="log_cleared">Журнал приложения очищен</string>
+    <string name="clear_log_error">Не удалось очистить журнал приложения</string>
     <string name="log_saved">Журнал сохранён</string>
     <string name="log_error">Не удалось выгрузить журнал</string>
     <string name="art_browser_missing">Нет приложения для поиска картинок.</string>

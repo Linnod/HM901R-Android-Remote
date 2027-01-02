@@ -165,6 +165,7 @@ export function setupPhone(sheet, motion, searches = {}) {
     }
   });
   $("shareLog").onclick = () => Android.shareLog();
+  $("clearLog").onclick = () => Android.clearLog();
 
   // The keyboard may resize the dialog after WebView has already focused
   // a setting. Keep its input visible within the scrolled editor.

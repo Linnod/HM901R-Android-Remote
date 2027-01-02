@@ -73,6 +73,25 @@ class SessionTest {
         return result
     }
 
+    @Test fun clearHistoryRequiresConfirmationAndInvalidatesBothCursors() {
+        connect()
+        peer.respond = {
+            when (it) {
+                0x37 -> packet { u8(0x37, 0); u32(4, 0, 1, 0); u64(1); u64(1); u32(0, 0, 0) }
+                0x28 -> bytes("2800 05000000 3ba0f7ff 444f4f47 00 01000000 00")
+                0x3b -> bytes("3b00")
+                else -> null
+            }
+        }
+        send("batteryHistoryInfo")
+        assertTrue(send("batteryHistoryClear").has("error"))
+        assertFalse(0x3b in peer.commands)
+        assertTrue(send("batteryHistoryClear", "confirmed" to true).getBoolean("clearing"))
+        assertArrayEquals(bytes("3b01000000"), peer.requests.last())
+        for (ring in 0..1)
+            assertTrue(send("batteryHistoryPage", "ring" to ring, "position" to "1").has("error"))
+    }
+
     @Test fun committedWindowsExcludeTheLastSixteenPositionsEvenAtUnsignedHeads() {
         connect()
         val head = ULong.MAX_VALUE

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -24,6 +25,12 @@ internal class LogFiles(private val directory: File, private val limit: Long = 5
             if (!current.renameTo(older)) throw IOException("Log rotation failed")
         }
         current.appendText(line + "\n")
+    }
+
+    fun clear() {
+        for (file in listOf(older, current)) {
+            if (file.exists() && !file.delete()) throw IOException("Log deletion failed")
+        }
     }
 
     fun snapshot(exports: File, header: String): File {
@@ -44,6 +51,20 @@ internal class LogFiles(private val directory: File, private val limit: Long = 5
 }
 
 internal object Journal {
+    fun requestLine(name: String, elapsed: Long, result: JSONObject): String {
+        val prefix = "$name time=$elapsed"
+        if (name == "batteryHistoryInfo") {
+            val info = result.optJSONObject("history")
+            if (info != null) {
+                return "$prefix requestError=${result.has("error")} phase=${info.optInt("phase")}" +
+                    " error=${info.optInt("error")} installation_id=${info.optLong("installation_id")}" +
+                    " curve=${info.optString("curve").toULongOrNull()} health=${info.optString("health").toULongOrNull()}"
+            }
+            return "$prefix requestError=true"
+        }
+        return "$prefix error=${result.has("error")}"
+    }
+
     private val worker = Executors.newSingleThreadExecutor { task ->
         Thread(task, "HM901R diagnostics").apply { isDaemon = true }
     }
@@ -73,6 +94,11 @@ internal object Journal {
         val cause = e.cause ?: e
         val at = cause.stackTrace.firstOrNull { it.className.startsWith("io.lite.remote.") }
         record("ERROR $stage type=${cause.javaClass.simpleName} at=${at?.fileName}:${at?.lineNumber}")
+    }
+
+    suspend fun clear() = withContext(dispatcher) {
+        checkNotNull(files).clear()
+        dropped = 0
     }
 
     suspend fun export(context: Context): File = withContext(dispatcher) {

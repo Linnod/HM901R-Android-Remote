@@ -35,7 +35,7 @@ internal object Api {
     """.trim().split(Regex("\\s+")).mapIndexed { i, name -> name to i + 1 }.toMap() +
         mapOf("GET_DAC_MODE" to 0x35, "SET_DAC_MODE" to 0x36,
             "GET_BATTERY_HISTORY_INFO" to 0x37, "GET_BATTERY_HISTORY" to 0x38,
-            "GET_TIME" to 0x39, "SET_TIME" to 0x3a)
+            "GET_TIME" to 0x39, "SET_TIME" to 0x3a, "CLEAR_BATTERY_HISTORY" to 0x3b)
     private val statuses = listOf("OK", "UNKNOWN_COMMAND", "INVALID_ARGUMENT", "ERROR")
     const val REBUILD_ERROR = 6
     val rebuildStages = 1 until REBUILD_ERROR
@@ -80,6 +80,7 @@ internal object Api {
         "STARTUP_SETTINGS" to Layout("BBBBBB?", "volume_mode volume volume_limit gain output restore_mode auto_resume")
     )
     private val requests = mapOf(
+        "CLEAR_BATTERY_HISTORY" to Layout("I", "installation_id"),
         "SET_TIME" to Layout("I", "utc"),
         "PLAY_INDEX" to Layout("I", "index"),
         "GET_QUEUE" to Layout("II", "offset limit"),
@@ -232,7 +233,7 @@ internal object Api {
                     else source in 1L..2L && boot in 1L..utc && utc in utcRange, "clock")
             }
             "GET_BATTERY_HISTORY_INFO" -> {
-                valid(n("phase") <= 5 && n("error") <= 8 && n("pending") <= 0xffffff, "history status")
+                valid(n("phase") <= 6 && n("error") <= 8 && n("pending") <= 0xffffff, "history status")
                 if (n("phase") == 4L) valid(n("error") == 0L && n("installation_id") != 0L, "ready journal")
             }
             "GET_BUTTONS", "SET_BUTTONS" -> for (key in data.keys()) valid(n(key) <= 14, key)

@@ -41,6 +41,7 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
     private var order = listOf<Int>()
     private var cursor = 0
     private var playback = 0
+    private var historyCleared = false
     private val historyCursor = LongArray(2)
     private var position = 0
     private val index get() = order.getOrNull(cursor) ?: 0
@@ -274,13 +275,22 @@ internal class Simulator(private val clockMs: () -> Long = { System.nanoTime() /
             clockSource = 2
             return packet { u32(utc.toInt()) }
         }
+        if (name == "CLEAR_BATTERY_HISTORY") {
+            require(args.remaining() == 4 && args.int == 1)
+            if (stage != 0 || upload != 0 || playback == 1) return null
+            historyCleared = true
+            historyCursor.fill(0)
+            return ByteArray(0)
+        }
         if (name == "GET_BATTERY_HISTORY_INFO") {
             require(!args.hasRemaining())
-            historyCursor[0] = 4
-            historyCursor[1] = 6
+            if (!historyCleared) {
+                historyCursor[0] = 4
+                historyCursor[1] = 6
+            }
             return packet {
                 u32(4, 0, 1, 0)
-                u64(4); u64(6)
+                u64(historyCursor[0]); u64(historyCursor[1])
                 u32(0, 3, 1100)
             }
         }

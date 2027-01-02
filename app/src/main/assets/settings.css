@@ -43,12 +43,12 @@
 #sorting .settingGroup{
   min-width:0;margin:0;padding:0;background:var(--pane);border-radius:19px;overflow:clip
 }
-#settingsMenu button,#dacSettings button,#sorting .settingGroup label{
+:is(#settingsMenu,#appLogSettings,.historyActions) button,#dacSettings button,#sorting .settingGroup label{
   display:flex;justify-content:flex-start;align-items:center;gap:11px;width:100%;
   min-height:49px;position:relative;padding:7px 14px;touch-action:pan-y;
   text-align:left;font:500 .9375rem/1.3 var(--font);color:inherit;border:0;border-radius:0
 }
-#settingsMenu button{padding-left:15px;gap:13px}
+:is(#settingsMenu,#appLogSettings,.historyActions) button{padding-left:15px;gap:13px}
 #dacSettings button{padding-block:13px;overflow-wrap:anywhere}
 #dacSettings button span{flex:1}
 #dacSettings small{display:block;color:var(--muted);font:400 .8125rem/1.4 var(--font);margin-top:4px}
@@ -56,12 +56,14 @@
 #dacSettings button[aria-pressed=true]::after{content:"";width:7px;height:14px;border:solid currentColor;
   border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 5px 4px 0}
 #dacSettings button+button::before,
-#settingsMenu button:not([hidden])~button::before,
+:is(#settingsMenu,#appLogSettings,.historyActions) button:not([hidden])~button::before,
 #sorting .settingGroup label:not([hidden])~label::before{
   content:"";height:1px;position:absolute;inset:0 15px auto;background:var(--line);opacity:.73
 }
-#settingsMenu button:not([hidden])~button::before{left:49px}
-#settingsMenu button:active{background:#202c29}
+:is(#settingsMenu,#appLogSettings,.historyActions) button:not([hidden])~button::before{left:49px}
+:is(#settingsMenu,#appLogSettings,.historyActions) button:active{background:#202c29}
+#shareLog svg,#historyMore svg{color:var(--accent)}
+#appLogSettings #clearLog,#batteryHistory #historyClear{color:#ffb592}
 #settingsMenu button>svg:first-child{color:var(--accent)}
 #settingsMenu button>svg:last-child{width:16px;height:16px;margin-left:-7px;color:var(--muted)}
 #settingsMenu button>span{flex:1;min-width:0;overflow-wrap:anywhere;letter-spacing:-.16px}
@@ -74,7 +76,7 @@ body:has(#holdBadge:not([hidden])) #holdState{color:var(--accent)}
 #settingsMenu.localOnly button:not([data-offline]),
 #settingsMenu.localOnly .settingGroup:not(:has([data-offline])),
 #settingsMenu.localOnly h3:not(:has(+ .settingGroup [data-offline])){display:none}
-#settingsMenu.localOnly #shareLog::before{content:none}
+#settingsMenu.localOnly [aria-controls="appLogSettings"]::before{content:none}
 
 /* Editors keep the player's original fields and validation limits. */
 #sorting .settingGroup:has(input[type=number]) label{min-height:54px}
@@ -139,11 +141,11 @@ body:has(#holdBadge:not([hidden])) #holdState{color:var(--accent)}
 @media(prefers-reduced-motion:no-preference){
   .refreshPull[data-drag] .record{transform:rotate(var(--turn))}
 }
-#batteryHistory button{min-height:44px;font-weight:550;color:var(--accent);font-size:.875rem}
+#batteryHistory button:not(.historyActions button){min-height:44px;font-weight:550;color:var(--accent);font-size:.875rem}
 .historyTabs,.historyBar{display:flex;align-items:center}
 .historyTabs button{flex:1}
 .historyTabs button[aria-pressed=false]{color:var(--muted)!important}
-.historyTabs button[aria-pressed=true],#historyMore{background:var(--soft);border-radius:16px}
+.historyTabs button[aria-pressed=true]{background:var(--soft);border-radius:16px}
 .historyBar{justify-content:space-between;gap:6px}
 .historyBar button{flex:none}
 #historyStatus,#historyView p,#historySample{font-size:.8125rem;line-height:1.45;margin:8px 10px;color:var(--muted)}
@@ -163,7 +165,8 @@ body:has(#holdBadge:not([hidden])) #holdState{color:var(--accent)}
 #historyTime{color:var(--accent);font-size:1.0625rem;font-weight:600;white-space:nowrap}
 #historyIndex{white-space:nowrap}
 #historyReadings{background:var(--pane);border-radius:19px;padding:14px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);margin:10px 0}
-#historyMore{width:100%;margin-top:12px}
+#batteryHistory .historyActions{margin-top:16px}
+#batteryHistory .refreshPull[data-busy] span{text-align:center}
 #historyComparison input{margin-left:auto}
 #historyComparison .settingGroup{margin:12px 0}
 #historyComparison #historyTrend{color:var(--accent)}
@@ -312,8 +315,8 @@ body:has(#holdBadge:not([hidden])) #holdState{color:var(--accent)}
 #device #clockStats{font-size:.875rem}
 #device .journalBar :is(button,select){min-height:44px}
 @media(max-width:360px){
-  #settingsMenu button{padding-inline:12px;gap:10px}
-  #settingsMenu button:not([hidden])~button::before{left:43px}
+  :is(#settingsMenu,.historyActions) button{padding-inline:12px;gap:10px}
+  :is(#settingsMenu,.historyActions) button:not([hidden])~button::before{left:43px}
   #sorting .settingGroup label{gap:7px;font-size:.875rem}
   #sorting #levelSource label{font-size:.75rem;gap:4px}
   #sorting #levelSource svg{width:17px}

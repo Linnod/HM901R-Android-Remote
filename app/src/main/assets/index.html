@@ -298,13 +298,25 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
         <span>Diagnostics</span>
       </button>
-      <button id="shareLog" data-offline>
+      <button aria-controls="appLogSettings" data-offline>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5zM14 3v5h5M9 12h6M9 16h6"/></svg>
-        <span>Share app log</span>
+        <span>App log</span>
       </button>
     </div>
   </div>
   <div id="settingsDetail" hidden>
+    <section id="appLogSettings" hidden>
+      <div class="settingGroup">
+        <button id="shareLog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg>
+          Share
+        </button>
+        <button id="clearLog" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+          Clear
+        </button>
+      </div>
+    </section>
     <section id="audioSettings" hidden>
       <h3>Listening level</h3>
       <div class="audioRow"><strong>Volume</strong><span><output for="slider" id="level"></output> / 64</span></div>
@@ -553,7 +565,16 @@
           <p id="historyTrend"></p>
         </div>
       </div>
-      <button id="historyMore" hidden>Load older readings</button>
+      <div class="settingGroup historyActions">
+        <button type="button" id="historyMore" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.6 7.4M3 5v6h6M12 7v5l3 2"/></svg>
+          <span id="historyMoreLabel">Load older readings</span>
+        </button>
+        <button type="button" id="historyClear" aria-haspopup="dialog" aria-controls="actionDialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+          Clear history
+        </button>
+      </div>
     </section>
     <section id="advancedStats" hidden>
       <p id="statsStatus" role="status"></p>

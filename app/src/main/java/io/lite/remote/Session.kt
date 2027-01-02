@@ -226,6 +226,10 @@ internal class Session(
             "setSleep" -> return link.sleepTimer(data.number("seconds", 86400))
             "settings", "saveSettings" -> return link.settings(data, save = action == "saveSettings")
             "battery" -> battery = link.batteryGauge()
+            "batteryHistoryClear" -> {
+                if (data.opt("confirmed") != true) throw UserError("Confirm clearing battery history.")
+                return link.history.clear(link)
+            }
             "batteryHistoryInfo" -> return obj("history" to link.history.start(link))
             "batteryHistoryPage" -> return obj("page" to link.history.next(link, data.number("ring", 1).toInt(),
                 data.optString("position")))

@@ -253,6 +253,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        @JavascriptInterface fun clearLog() {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle(R.string.clear_log_title)
+                    .setMessage(R.string.clear_log_message)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.clear_log) { _, _ ->
+                        lifecycleScope.launch {
+                            try {
+                                Journal.clear()
+                                toast(R.string.log_cleared)
+                            } catch (_: IOException) {
+                                toast(R.string.clear_log_error)
+                            }
+                        }
+                    }.show()
+            }
+        }
+
         @JavascriptInterface fun shareLog() {
             runOnUiThread {
                 lifecycleScope.launch {

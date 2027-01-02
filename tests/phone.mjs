@@ -14,7 +14,7 @@ import { setupFontSizes } from "../app/src/main/assets/js/font-size.js";
 import { setupDacMode } from "../app/src/main/assets/js/dac-mode.js";
 import { firmwareLabel } from "../app/src/main/assets/js/diagnostics.js";
 import { setupCharging } from "../app/src/main/assets/js/battery.js";
-import { readHistoryPage } from "../app/src/main/assets/js/battery-history.js";
+import { historyFault, readHistoryPage, setupBatteryHistory } from "../app/src/main/assets/js/battery-history.js";
 import { currentTicks, historyWindow, traceHistory } from "../app/src/main/assets/js/history-plot.js";
 import { addPage, comparison, dischargeAxis, eligible, historyGroups, historyRing, sampleTime } from "../app/src/main/assets/js/history-model.js";
 import { notify, setupRefreshPull, showCover } from "../app/src/main/assets/js/ui.js";
@@ -157,6 +157,61 @@ function curve(...records) {
   addPage(ring, curvePage("1","0",records));
   return historyGroups(ring,false)[0].points;
 }
+
+test("A blocked journal can be cleared only after confirmation on the same connection", async t => {
+  const saved = {document:globalThis.document, ResizeObserver:globalThis.ResizeObserver};
+  t.after(() => Object.assign(globalThis, saved));
+  const nodes = {}, calls = [];
+  const node = () => ({
+    showModal() { this.open = true; }, close() { this.open = false; },
+    style:{removeProperty() {}}, content:{cloneNode() {}}, addEventListener() {}, prepend() {},
+    append() {}, setAttribute() {}, removeAttribute() {}, toggleAttribute() {}, replaceChildren() {}, focus() {}
+  });
+  globalThis.document = {getElementById:id => nodes[id] ??= node(), createElement:node};
+  globalThis.ResizeObserver = class { observe() {} };
+  const session = {connected:true, version:1};
+  let view, cleared = false;
+  setupBatteryHistory(session, {async request(action, args) {
+    calls.push(action);
+    if (action === "batteryHistoryClear") {
+      assert.deepEqual(args, {confirmed:true});
+      cleared = true;
+      return {clearing:true};
+    }
+    return {history:cleared ? {phase:4, curve:"0", health:"0"} : {phase:5, error:3}};
+  }}, {register(name, handlers) { view = handlers; }});
+  await view.open();
+  assert.match(nodes.historyStatus.textContent, /Error 3/);
+  nodes.historyClear.onclick();
+  assert.equal(nodes.actionDialog.open, true);
+  assert.equal(nodes.actionTitle.textContent, "Clear battery history?");
+  assert.match(nodes.actionNote.textContent, /permanently delete all discharge and health readings/);
+  assert.equal(nodes.confirmAction.textContent, "Delete");
+  nodes.cancelAction.onclick();
+  assert.equal(nodes.actionDialog.open, false);
+  nodes.confirmAction.onclick();
+  nodes.historyClear.onclick();
+  session.version++;
+  nodes.confirmAction.onclick();
+  assert.deepEqual(calls, ["batteryHistoryInfo"]);
+  view.close();
+  await view.open();
+  nodes.historyClear.onclick();
+  await nodes.confirmAction.onclick();
+  assert.equal(nodes.actionDialog.open, false);
+  assert.deepEqual(calls.slice(-2), ["batteryHistoryClear", "batteryHistoryInfo"]);
+  assert.match(nodes.historyStatus.textContent, /No saved/);
+});
+
+test("Blocked battery history explains the fault without suggesting refresh", () => {
+  assert.match(historyFault(3), /could not recover the battery history index/);
+  for (const code of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const message = historyFault(code);
+    assert.match(message, /stopped recording battery history/);
+    assert.ok(message.endsWith(`(Error ${code})`));
+    assert.doesNotMatch(message, /refresh|retry/i);
+  }
+});
 
 test("Battery history keeps exact cursors, page order, older selections and boundaries across power cycles", () => {
   const ring = historyRing("18446744073709551615");
@@ -1612,7 +1667,7 @@ test("Back respects protected operations, nested settings and sharing logs offli
   };
   globalThis.document = {getElementById:get, querySelector: () => null, addEventListener() {}};
   globalThis.window = {addEventListener() {}};
-  globalThis.Android = {shareLog: () => calls.push("share")};
+  globalThis.Android = {shareLog: () => calls.push("share"), clearLog: () => calls.push("clear")};
   setupPhone();
   get("commandStatus").showModal();
   assert.equal(window.remoteBack(), true);
@@ -1625,6 +1680,8 @@ test("Back respects protected operations, nested settings and sharing logs offli
   get("sorting").close();
   get("shareLog").click();
   assert.equal(calls.at(-1), "share");
+  get("clearLog").click();
+  assert.equal(calls.at(-1), "clear");
   assert.equal(window.remoteBack(), false);
   get("screen").hidden = get("catalogTools").hidden = get("catalogSearchBar").inert = false;
   get("catalogUp").disabled = true;

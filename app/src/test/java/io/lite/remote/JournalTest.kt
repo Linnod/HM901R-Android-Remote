@@ -15,6 +15,17 @@ import java.io.File
 class JournalTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
+    @Test fun historyLogSeparatesPlayerFaultFromRequestFailure() {
+        val info = obj("phase" to 5, "error" to 3, "installation_id" to 4294967295L,
+            "curve" to "18446744073709551615", "health" to "0", "extra" to "private")
+        assertEquals("batteryHistoryInfo time=39 requestError=false phase=5 error=3 " +
+            "installation_id=4294967295 curve=18446744073709551615 health=0",
+            Journal.requestLine("batteryHistoryInfo", 39, obj("history" to info)))
+        assertEquals("batteryHistoryInfo time=12 requestError=true",
+            Journal.requestLine("batteryHistoryInfo", 12, obj("error" to "private")))
+        assertEquals("battery time=11 error=false", Journal.requestLine("battery", 11, obj()))
+    }
+
     @Test fun rotatedFilesSurviveRestartInOrder() {
         val storage = File(context.filesDir, "rotation")
         val log = LogFiles(storage, 3)
@@ -23,6 +34,12 @@ class JournalTest {
         log.append("three")
         val copy = LogFiles(storage).snapshot(context.cacheDir, "header")
         assertEquals(listOf("header", "two", "three"), copy.readLines())
+        log.clear()
+        log.clear()
+        assertEquals(listOf("header"), log.snapshot(context.cacheDir, "header").readLines())
+        assertEquals(listOf("header", "two", "three"), copy.readLines())
+        log.append("new")
+        assertEquals(listOf("header", "new"), log.snapshot(context.cacheDir, "header").readLines())
     }
 
     @Test fun exportIncludesLastFailureAndSharesOnlyAnImmutableCopy() = runBlocking {

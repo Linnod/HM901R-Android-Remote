@@ -202,14 +202,17 @@ class ServiceTest {
         assertEquals(404, pages.resource(Uri.parse("$origin/art/other.jpg")).statusCode)
     }
 
-    @Test fun connectionScreenOffersOnlyThemeAndLogSharingInSettings() {
+    @Test fun connectionScreenOffersThemeAndAppLogActionsInSettings() {
         val assets = RuntimeEnvironment.getApplication().assets
         val page = assets.open("index.html").bufferedReader().use { Jsoup.parse(it.readText()) }
         assertEquals("sorting", page.expectFirst("header #openWelcomeSettings").attr("aria-controls"))
         val entries = page.select("#sorting #settingsMenu button[data-offline]")
-        assertEquals(listOf("Theme", "Share app log"), entries.eachText())
+        assertEquals(listOf("Theme", "App log"), entries.eachText())
         assertEquals("themeSettings", entries[0].attr("aria-controls"))
-        assertEquals("shareLog", entries[1].id())
+        assertEquals("appLogSettings", entries[1].attr("aria-controls"))
+        val actions = page.select("#settingsDetail > #appLogSettings button")
+        assertEquals(listOf("Share", "Clear"), actions.eachText())
+        assertEquals(listOf("shareLog", "clearLog"), actions.map { it.id() })
     }
 
     @Test fun onlyLocalResourcesAreServedAndModulesHaveJavaScriptMimeType() {
@@ -354,7 +357,7 @@ class ServiceTest {
             assertFalse(page.settings.allowFileAccess || page.settings.allowContentAccess)
             val bridge = web.getJavascriptInterface("Android")
             val methods = bridge.javaClass.declaredMethods.filter { it.isAnnotationPresent(JavascriptInterface::class.java) }
-            assertEquals(setOf("post", "artwork", "save", "shareLog", "longPressFeedback",
+            assertEquals(setOf("post", "artwork", "save", "shareLog", "clearLog", "longPressFeedback",
                 "phoneSync", "setPhoneSync", "screenOffKeys", "setScreenOffKeys"),
                 methods.map { it.name }.toSet())
             page.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

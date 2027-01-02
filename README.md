@@ -98,7 +98,7 @@ or tap the arrow to close, right for the library or left for the queue.
 
 ## Settings and diagnostics
 
-The gear on the connection screen opens **Settings** with **Theme** and **Share app log**.
+The gear on the connection screen opens **Settings** with **Theme** and **App log**. Under **App log**, choose **Share** or **Clear**. Clearing removes both local log files after confirmation and preserves exported copies.
 For all settings, tap **Now playing** or swipe down from its header, then tap **Settings**.
 Swipe right to go back one level. The waveform returns directly to Now playing.
 Visual preferences save immediately on the phone. In player settings with a
@@ -112,7 +112,7 @@ Visual preferences save immediately on the phone. In player settings with a
   hide it. **Font, color & order** sets separators, order, color, weight, italics
   and base size (8–48 px before scaling). Changes are immediate. Undo also reverses Reset.
 - **Battery → Style** sets the level source, indicator and color thresholds. **Allow charging** applies immediately and shows the confirmed state. **Advanced Stats** shows live readings and registers.
-- **Battery → Battery history** works during playback. Pull down at the top of either tab and release to refresh both histories. A full-screen record stays visible until the batch is ready. **Load older readings** extends the active tab. Readings stay in memory while this screen is open.
+- **Battery → Battery history** works during playback. Pull down at the top of either tab and release to refresh both histories. A full-screen record stays visible until the batch is ready. **Load older readings** extends the active tab. Pause playback and choose **Clear history…** to permanently remove both histories from the player, even after an index error. Confirm with **Delete all readings**.
   The app sets UTC on connection. **Discharge** shows local time across power cycles. Tap a measured point for its time. ≈ marks an estimate from the battery timer within a continuous run. Undated readings follow recording order. Smooth lines break at restarts, gaps, resets and clock reversals. **Current** scales to the loaded readings and always includes zero, with orange shading below for discharge and green above for charging.
   **Health** plots usable capacity and estimated cell capacity against charge cycles. Select full-charge readings under similar conditions. From the fourth, changes in estimated cell capacity use the median of the first three.
   Pinch any graph to zoom all three plots in the tab. Drag horizontally to pan, tap to select a reading or double-tap to see the full range. Refreshing clears selections and zoom. **First reading after battery replacement** splits a series until you close history. Gaps, resets, profile changes and decreasing cycles also split series.
@@ -135,7 +135,7 @@ Visual preferences save immediately on the phone. In player settings with a
 - **Device info** shows the firmware CRC in parentheses in Settings and on the detail screen.
   Native versions use only `firmware_version`. Packages 1 and 2 mean 1.0 and 2.0. Packages 201–9999 encode major × 100 + minor (201 → 2.1, 210 → 2.10). Other numbers display as decimal padded to at least four digits.
   View clocks, CPU, memory, card and Bluetooth stats. Save the current, previous or crash journal with the Android document picker.
-  **Share app log** includes SPP setup stages, timings, byte counts and reported disconnects. Nothing is sent automatically.
+  **App log → Share** includes SPP setup stages, timings, byte counts, disconnects, battery history status and the player installation ID. Nothing is sent automatically.
 - Restart and Power off require confirmation. A staged update may install at the next boot. Firmware transfer is available at the session API only.
   There is no firmware upload screen.
 

@@ -115,6 +115,7 @@ class ApiTest {
         assertEquals(2199999999L, reply("GET_TIME", "3900 00562183 ff552183 01").getLong("boot_utc"))
         assertThrows(ProtocolError::class.java) { reply("GET_TIME", "3900 00562183 ff552183 00") }
         assertThrows(ProtocolError::class.java) { Api.request("SET_TIME", 4102444800L) }
+        check("CLEAR_BATTERY_HISTORY", "3b 78563412", 0x12345678)
         check("GET_BATTERY_HISTORY_INFO", "37")
         check("GET_BATTERY_HISTORY", "38 01 1032547698badcfe", 1, 0xfedcba9876543210uL)
         for (mode in 0..2) {

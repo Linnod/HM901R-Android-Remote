@@ -15,6 +15,16 @@ internal class BatteryHistory {
     private var installation = 0L
     private var cursors: List<Cursor>? = null
 
+    fun clear(player: Player): JSONObject {
+        if (player.state.getInt("playback") == 1 || player.state.getInt("library_stage") in Api.rebuildStages)
+            throw UserError("Pause playback and wait for any library scan to finish.")
+        val ota = player.call("GET_OTA_STATUS")
+        if (ota.getInt("upload_state") != 0) throw UserError("Finish the firmware update first.")
+        cursors = null
+        player.call("CLEAR_BATTERY_HISTORY", ota.getLong("installation_id"))
+        return obj("clearing" to true)
+    }
+
     fun start(player: Player): JSONObject {
         cursors = null
         val info = player.call("GET_BATTERY_HISTORY_INFO")

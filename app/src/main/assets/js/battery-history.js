@@ -1,9 +1,22 @@
-import { $, setupRefreshPull } from "./ui.js";
+import { $, askAction, setupRefreshPull } from "./ui.js";
 import { addPage, comparison, dischargeAxis, eligible, historyGroups, historyRing, sampleTime } from "./history-model.js";
 import { makePlots } from "./history-plot.js";
 
 const reasons = ["Player turned on", "Full charge detected", "Daily reading", "Battery monitor reset or settings changed"];
 const signed = ma => (ma > 0 ? "+" : "") + ma.toFixed(1) + " mA";
+
+export function historyFault(code) {
+  const reason = {
+    1: "The player could not read battery history from storage.",
+    3: "The player could not recover the battery history index.",
+    4: "The latest battery record does not match the history index.",
+    5: "The player could not find a safe place to save the next battery record.",
+    6: "The battery history storage address is out of range.",
+    7: "The player could not verify a battery record after saving it.",
+    8: "The player generated an invalid battery history entry."
+  }[code] || "Battery history is unavailable.";
+  return reason + " The player has stopped recording battery history. (Error " + code + ")";
+}
 
 // The service owns the attempt count. Leave the command queue free during backoff.
 export async function readHistoryPage(api, ring, position, active) {
@@ -103,7 +116,7 @@ export function setupBatteryHistory(session, api, pages) {
     page.setAttribute("aria-busy", String(!!loading));
     more.hidden = !!error || !ring || ring.next === "0";
     more.disabled = loading;
-    more.textContent = loading ? "Reading…" : "Load older readings";
+    $("historyMoreLabel").textContent = loading ? "Reading…" : "Load older readings";
     status.toggleAttribute("data-error", !!error);
     if (error || !ring?.pages.size) status.textContent = error ||
       "No saved " + (tab ? "health readings" : "discharge readings") + " yet. Pull down to refresh.";
@@ -128,9 +141,20 @@ export function setupBatteryHistory(session, api, pages) {
     showGroup(Math.max(0, index), index < 0 ? null : ring.selected);
   }
 
-  // Yield to the existing command queue after each sector. Closing or changing
-  // connections invalidates all completions, including a late INFO response.
-  async function load(older = false) {
+  const clear = $("historyClear");
+  clear.onclick = () => {
+    if (loading || !session.connected) return;
+    const version = session.version, token = generation;
+    askAction("Clear battery history?",
+      "This will permanently delete all discharge and health readings on this player. Battery calibration and settings will stay unchanged.",
+      "Delete", () => {
+        if (loading || !session.connected || session.version !== version || generation !== token) return;
+        return load(false, true);
+      });
+  };
+
+  // Yield after each sector and discard late replies after closing or reconnecting.
+  async function load(older = false, erase = false) {
     if (loading) return;
     resetPull();
     const scroll = older ? page.scrollTop : 0;
@@ -141,6 +165,7 @@ export function setupBatteryHistory(session, api, pages) {
     const active = () => token === generation && session.connected && session.version === version;
     const first = tab;
     loading = true;
+    clear.disabled = true;
     error = "";
     page.setAttribute("aria-busy", "true");
     draw = null;
@@ -149,11 +174,29 @@ export function setupBatteryHistory(session, api, pages) {
       if (!older) {
         rings = null;
         included.clear();
-        const reply = await api.request("batteryHistoryInfo", {}, active);
-        if (!active()) return;
-        const info = reply?.history;
-        if (!info) throw new Error(reply?.error || "Cannot read history. Refresh to retry.");
-        if (info.phase === 5) throw new Error("Player journal fault " + info.error + ". Refresh to retry.");
+        if (erase) {
+          hint.textContent = "Starting cleanup…";
+          render();
+          const result = await api.request("batteryHistoryClear", {confirmed:true}, active);
+          if (!active()) return;
+          if (!result?.clearing) throw new Error(result?.error || "Check history before trying again.");
+          replacements.clear();
+        }
+        let info;
+        for (;;) {
+          const reply = await api.request("batteryHistoryInfo", {}, active);
+          if (!active()) return;
+          info = reply?.history;
+          if (!info) throw new Error(reply?.error || "Cannot read history. Refresh to retry.");
+          if (info.phase !== 6) break;
+          replacements.clear();
+          render();
+          hint.textContent = "Clearing history · " + Math.floor(info.pending * 100 / 32768) +
+            "% · Keep playback paused.";
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          if (!active()) return;
+        }
+        if (info.phase === 5) throw new Error(historyFault(info.error));
         if (info.phase !== 4) throw new Error("Journal starting. Refresh shortly.");
         batch = [historyRing(info.curve), historyRing(info.health)];
       } else {
@@ -177,6 +220,7 @@ export function setupBatteryHistory(session, api, pages) {
     } finally {
       if (active()) {
         loading = false;
+        clear.disabled = false;
         pull.removeAttribute("data-busy");
         pull.setAttribute("aria-hidden", "true");
         render();
